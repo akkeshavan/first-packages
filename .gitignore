@@ -1,0 +1,7 @@
+# Build artifacts
+build/
+*.fpkg
+*.o
+
+# fir lock files (not committed in the packages repo itself)
+first.lock

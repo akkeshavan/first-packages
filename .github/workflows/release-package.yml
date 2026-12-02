@@ -1,0 +1,190 @@
+name: Release Package
+
+# Trigger: push a tag like `first-sqlite-v0.1.0`
+# Builds .fpkg bundles for all 4 platforms and creates a GitHub Release.
+on:
+  push:
+    tags:
+      - '*-v[0-9]*'
+
+env:
+  # First compiler version to use for building packages.
+  # Update this when a new firstc release is cut.
+  FIRSTC_VERSION: "0.5.3"
+
+jobs:
+  # ── Parse tag ──────────────────────────────────────────────────────────────
+  parse-tag:
+    runs-on: ubuntu-22.04
+    outputs:
+      pkg: ${{ steps.parse.outputs.pkg }}
+      ver: ${{ steps.parse.outputs.ver }}
+    steps:
+      - name: Parse tag
+        id: parse
+        run: |
+          TAG="${GITHUB_REF_NAME}"          # e.g. first-sqlite-v0.1.0
+          PKG="${TAG%-v*}"                  # e.g. first-sqlite
+          VER="${TAG#*-v}"                  # e.g. 0.1.0
+          echo "pkg=${PKG}" >> $GITHUB_OUTPUT
+          echo "ver=${VER}" >> $GITHUB_OUTPUT
+          echo "Building ${PKG} @ ${VER}"
+
+  # ── Build .fpkg for each platform ─────────────────────────────────────────
+  build:
+    needs: parse-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS arm64 — real M-series hardware, fastest for arm64
+          - os: macos-14
+            platform: darwin-arm64
+            install_sqlite: brew install sqlite3
+
+          # macOS x86_64 — Intel runner (Rosetta apps run here too)
+          - os: macos-13
+            platform: darwin-x86_64
+            install_sqlite: brew install sqlite3
+
+          # Linux x86_64 — standard ubuntu runner
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+            install_sqlite: sudo apt-get install -y libsqlite3-dev
+
+          # Linux arm64 — ubuntu runner with Docker + QEMU arm64 image
+          # We build inside a Docker container to get a real arm64 toolchain.
+          - os: ubuntu-22.04
+            platform: linux-arm64
+            install_sqlite: ""   # handled inside Docker
+
+    runs-on: ${{ matrix.os }}
+    name: Build ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Install system deps (macOS + Linux native) ────────────────────────
+      - name: Install system dependencies
+        if: matrix.platform != 'linux-arm64'
+        run: ${{ matrix.install_sqlite }}
+
+      # ── Install firstc + fir (macOS) ──────────────────────────────────────
+      - name: Install firstc (macOS)
+        if: startsWith(matrix.os, 'macos')
+        run: |
+          ARCH="${{ matrix.platform }}"   # darwin-arm64 or darwin-x86_64
+          URL="https://github.com/akkeshavan/first/releases/download/v${FIRSTC_VERSION}/first-compiler-${FIRSTC_VERSION}-${ARCH}.tar.gz"
+          echo "Downloading ${URL}"
+          curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=1
+          firstc --version
+          fir --version || true
+
+      # ── Install firstc + fir (Linux native x86_64) ────────────────────────
+      - name: Install firstc (Linux x86_64)
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          URL="https://github.com/akkeshavan/first/releases/download/v${FIRSTC_VERSION}/first-compiler-${FIRSTC_VERSION}-linux-x86_64.tar.gz"
+          echo "Downloading ${URL}"
+          curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=1
+          firstc --version
+          fir --version || true
+
+      # ── Build .fpkg (macOS + Linux native) ────────────────────────────────
+      - name: Build .fpkg
+        if: matrix.platform != 'linux-arm64'
+        run: |
+          PKG="${{ needs.parse-tag.outputs.pkg }}"
+          cd "${PKG}"
+          fir publish --platform "${{ matrix.platform }}"
+
+      # ── Build .fpkg (Linux arm64 via Docker) ──────────────────────────────
+      - name: Set up QEMU
+        if: matrix.platform == 'linux-arm64'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Build .fpkg in arm64 Docker container
+        if: matrix.platform == 'linux-arm64'
+        run: |
+          PKG="${{ needs.parse-tag.outputs.pkg }}"
+          VER="${{ needs.parse-tag.outputs.ver }}"
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD/${PKG}:/pkg" \
+            ubuntu:22.04 bash -c "
+              set -e
+              apt-get update -q
+              apt-get install -y -q curl xz-utils build-essential libsqlite3-dev
+
+              # Install firstc
+              URL='https://github.com/akkeshavan/first/releases/download/v${FIRSTC_VERSION}/first-compiler-${FIRSTC_VERSION}-linux-arm64.tar.gz'
+              echo \"Downloading \${URL}\"
+              curl -fsSL \"\${URL}\" | tar -xz -C /usr/local --strip-components=1
+
+              cd /pkg
+              fir publish --platform linux-arm64
+            "
+          # Copy .fpkg out of bind-mounted dir
+          cp "${PKG}/first-${PKG#first-}-${VER}-linux-arm64.fpkg" . 2>/dev/null || \
+          find "${PKG}" -name '*.fpkg' -exec cp {} . \;
+
+      # ── Collect artifact ──────────────────────────────────────────────────
+      - name: Collect .fpkg
+        run: |
+          PKG="${{ needs.parse-tag.outputs.pkg }}"
+          # .fpkg may be in the package subdir or current dir
+          find "${PKG}" . -maxdepth 1 -name '*.fpkg' | head -1 | \
+            xargs -I{} cp {} .
+          ls -lh *.fpkg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fpkg-${{ matrix.platform }}
+          path: "*.fpkg"
+          if-no-files-found: error
+
+  # ── Create GitHub Release ─────────────────────────────────────────────────
+  release:
+    needs: [parse-tag, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all .fpkg artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fpkg-*
+          merge-multiple: true
+
+      - name: List bundles
+        run: ls -lh *.fpkg
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "${{ needs.parse-tag.outputs.pkg }} v${{ needs.parse-tag.outputs.ver }}"
+          tag_name: ${{ github.ref_name }}
+          body: |
+            ## ${{ needs.parse-tag.outputs.pkg }} v${{ needs.parse-tag.outputs.ver }}
+
+            Pre-built `.fpkg` bundles for all platforms.
+
+            | Platform | File |
+            |----------|------|
+            | macOS arm64 (M-series) | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-darwin-arm64.fpkg` |
+            | macOS x86_64 (Intel)   | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-darwin-x86_64.fpkg` |
+            | Linux x86_64           | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-linux-x86_64.fpkg` |
+            | Linux arm64            | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-linux-arm64.fpkg` |
+
+            ### Install
+
+            ```
+            fir install ${{ needs.parse-tag.outputs.pkg }}
+            ```
+          files: "*.fpkg"
+          draft: false
+          prerelease: false

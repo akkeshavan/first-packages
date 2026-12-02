@@ -37,7 +37,10 @@ export interaction dbExec(h: Int, sql: String) -> Bool {
 // Each row: "col1|col2|col3". Use strSplit(row, "|") to get individual columns.
 export interaction dbQuery(h: Int, sql: String) -> Array<String> {
     let raw = sqliteQuery(h, sql);
-    return if (strLength(raw) == 0) { [] } else { strSplit(raw, "\n") };
+    // arrayTake(strSplit("x","y"), 0) produces a typed Array<String> with 0 elements.
+    // Plain [] infers Array<Unit> when compiled standalone (fir publish / fir build).
+    let noRows = arrayTake(strSplit("x", "y"), 0);
+    return if (strLength(raw) == 0) { noRows } else { strSplit(raw, "\n") };
 }
 
 // Return the last SQLite error message for a handle.
