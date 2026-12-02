@@ -8,6 +8,6 @@
   "docs": "https://github.com/akkeshavan/first-check#readme",
   "main": "src/check.first",
   "dependencies": {
-    "first-rand": "^0.1.0"
+    "first-rand": {"path": "../first-rand"}
   }
 }

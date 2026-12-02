@@ -1,0 +1,14 @@
+{
+  "name": "first-sqlite",
+  "version": "0.1.0",
+  "description": "SQLite3 bindings for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-packages",
+  "subdir": "first-sqlite",
+  "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-sqlite",
+  "main": "src/SQLite.first",
+  "linkLibs": ["sqlite3"],
+  "cSources": ["c/first_sqlite.c"],
+  "dependencies": {}
+}

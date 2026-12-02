@@ -1,0 +1,11 @@
+{
+  "name": "first-hash",
+  "version": "0.1.0",
+  "description": "SHA-256, djb2, and sdbm hash functions for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-packages",
+  "subdir": "first-hash",
+  "main": "src/hash.first",
+  "dependencies": {}
+}

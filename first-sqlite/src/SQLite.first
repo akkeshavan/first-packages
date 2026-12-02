@@ -1,0 +1,51 @@
+// first-sqlite: SQLite3 bindings for First.
+// Low-level extern declarations call directly into the C wrapper (first_sqlite.c).
+// The high-level API wraps them with First-idiomatic types (Option, Bool, Array).
+module SQLite;
+import * "Prelude";
+
+// ── Low-level C bindings ─────────────────────────────────────────────────────
+// These are bodyless (extern) declarations. The C wrapper provides the symbols.
+
+interaction sqliteOpen(path: String) -> Int;
+interaction sqliteClose(h: Int) -> Unit;
+interaction sqliteExec(h: Int, sql: String) -> Int;
+interaction sqliteQuery(h: Int, sql: String) -> String;
+interaction sqliteErrMsg(h: Int) -> String;
+interaction sqliteLastRowid(h: Int) -> Int;
+
+// ── High-level API ───────────────────────────────────────────────────────────
+
+// Open a database at `path`. Returns Some(handle) on success, None on error.
+export interaction dbOpen(path: String) -> Option<Int> {
+    let h = sqliteOpen(path);
+    return if (h <= 0) { none() } else { some(h) };
+}
+
+// Close a database handle.
+export interaction dbClose(h: Int) -> Unit {
+    sqliteClose(h);
+}
+
+// Execute a non-query statement (CREATE TABLE, INSERT, UPDATE, DELETE …).
+// Returns true on success.
+export interaction dbExec(h: Int, sql: String) -> Bool {
+    return sqliteExec(h, sql) == 1;
+}
+
+// Execute a SELECT query. Returns rows as an array of pipe-delimited strings.
+// Each row: "col1|col2|col3". Use strSplit(row, "|") to get individual columns.
+export interaction dbQuery(h: Int, sql: String) -> Array<String> {
+    let raw = sqliteQuery(h, sql);
+    return if (strLength(raw) == 0) { [] } else { strSplit(raw, "\n") };
+}
+
+// Return the last SQLite error message for a handle.
+export interaction dbErrMsg(h: Int) -> String {
+    return sqliteErrMsg(h);
+}
+
+// Return the rowid of the last successful INSERT, or 0.
+export interaction dbLastRowid(h: Int) -> Int {
+    return sqliteLastRowid(h);
+}

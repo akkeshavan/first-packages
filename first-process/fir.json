@@ -7,6 +7,6 @@
   "repo": "akkeshavan/first-packages",
   "subdir": "first-process",
   "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-process",
-  "main": "first-process/src/process.first",
+  "main": "src/process.first",
   "dependencies": {}
 }

@@ -1,0 +1,63 @@
+// Tests for first-sqlite.
+import * "Prelude";
+import * "SQLite";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass(); } else { fail(name); };
+}
+
+// Extract the nth element of an Array<String> using arrayDrop + arrayTake + strJoin.
+function getAt(arr: Array<String>, n: Int) -> String {
+    return strJoin(arrayTake(arrayDrop(arr, n), 1), "");
+}
+
+interaction main() -> Unit {
+    // --- open ---
+    let maybeDb = dbOpen(":memory:");
+    check(isSome(maybeDb), "dbOpen :memory: returns Some");
+
+    let db = unwrapOr(maybeDb, 0);
+    check(db > 0, "handle is positive");
+
+    // --- create table ---
+    let created = dbExec(db, "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, age INTEGER)");
+    check(created, "CREATE TABLE succeeds");
+
+    // --- insert ---
+    check(dbExec(db, "INSERT INTO users (name, age) VALUES ('Alice', 30)"), "INSERT Alice");
+    check(dbExec(db, "INSERT INTO users (name, age) VALUES ('Bob', 25)"), "INSERT Bob");
+    check(dbExec(db, "INSERT INTO users (name, age) VALUES ('Carol', 28)"), "INSERT Carol");
+
+    // --- last rowid ---
+    let rowid = dbLastRowid(db);
+    check(rowid == 3, "lastRowid after 3 inserts is 3");
+
+    // --- query ---
+    let rows = dbQuery(db, "SELECT name, age FROM users ORDER BY name");
+    check(arrayLength(rows) == 3, "query returns 3 rows");
+    check(getAt(rows, 0) == "Alice|30", "row 0 is Alice|30");
+    check(getAt(rows, 1) == "Bob|25",   "row 1 is Bob|25");
+    check(getAt(rows, 2) == "Carol|28", "row 2 is Carol|28");
+
+    // --- column splitting from first row ---
+    let firstRowStr = getAt(rows, 0);
+    let cols = strSplit(firstRowStr, "|");
+    check(arrayLength(cols) == 2, "first row has 2 columns");
+    check(getAt(cols, 0) == "Alice", "first column is Alice");
+    check(getAt(cols, 1) == "30", "second column is 30");
+
+    // --- empty query ---
+    let empty = dbQuery(db, "SELECT * FROM users WHERE age > 100");
+    check(arrayLength(empty) == 0, "query with no results returns empty array");
+
+    // --- full join check ---
+    let joined = strJoin(rows, ",");
+    check(joined == "Alice|30,Bob|25,Carol|28", "strJoin of rows");
+
+    // --- close ---
+    dbClose(db);
+
+    println("All SQLite tests passed.");
+}

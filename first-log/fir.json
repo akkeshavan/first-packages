@@ -1,0 +1,11 @@
+{
+  "name": "first-log",
+  "version": "0.1.0",
+  "description": "Structured logging with Debug/Info/Warn/Error levels for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-packages",
+  "subdir": "first-log",
+  "main": "src/log.first",
+  "dependencies": {}
+}

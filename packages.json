@@ -104,6 +104,22 @@
       "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-log",
       "main": "first-log/src/log.first",
       "dependencies": {}
+    },
+    "first-sqlite": {
+      "version": "0.1.0",
+      "description": "SQLite3 bindings for First — open, query, exec, close",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-sqlite",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-sqlite",
+      "main": "first-sqlite/src/SQLite.first",
+      "linkLibs": ["sqlite3"],
+      "cSources": ["first-sqlite/c/first_sqlite.c"],
+      "systemDeps": {
+        "darwin": "brew install sqlite3",
+        "linux-ubuntu": "apt install libsqlite3-dev",
+        "linux-debian": "apt install libsqlite3-dev"
+      },
+      "dependencies": {}
     }
   }
 }

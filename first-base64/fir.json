@@ -1,0 +1,11 @@
+{
+  "name": "first-base64",
+  "version": "0.1.0",
+  "description": "Base64 encode and decode (RFC 4648) for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-packages",
+  "subdir": "first-base64",
+  "main": "src/base64.first",
+  "dependencies": {}
+}

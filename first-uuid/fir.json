@@ -1,0 +1,13 @@
+{
+  "name": "first-uuid",
+  "version": "0.1.0",
+  "description": "UUID v4 generation and validation for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-packages",
+  "subdir": "first-uuid",
+  "main": "src/uuid.first",
+  "dependencies": {
+    "first-rand": {"path": "../first-rand"}
+  }
+}
