@@ -1,0 +1,111 @@
+// first-check: property-based testing generators and reporting.
+// Since First has no first-class functions, properties are written as
+// interactions in user code. This library provides generators and helpers.
+//
+// Usage pattern:
+//   seedRand(42);
+//   let pass = forAllInt(100, function(n) { return n + 0 == n; })
+//     -- but since function values aren't supported, write loops directly:
+//   let pass = loopMyProp(0, 100, true);
+module Check;
+import * "Prelude";
+import * "OS";
+import * "Rand";
+
+// ── Generators ────────────────────────────────────────────────────────────────
+
+export interaction genInt(lo: Int, hi: Int) -> Int {
+    return nextRange(lo, hi);
+}
+
+export interaction genBool() -> Bool {
+    return nextBool();
+}
+
+function alpha() -> String { return "abcdefghijklmnopqrstuvwxyz"; }
+function numeric() -> String { return "0123456789"; }
+function alphaNum() -> String { return "abcdefghijklmnopqrstuvwxyz0123456789"; }
+
+function charAt(s: String, i: Int) -> String { return strSlice(s, i, i + 1); }
+
+interaction genStrLoop(remaining: Int, acc: String) -> String {
+    return if (remaining <= 0) { acc }
+           else {
+               let vocab = alphaNum();
+               let idx = nextRange(0, strLength(vocab) - 1);
+               genStrLoop(remaining - 1, acc + charAt(vocab, idx))
+           };
+}
+
+// Generate a string of random printable chars (letters + digits + spaces)
+export interaction genString(maxLen: Int) -> String {
+    let len = nextRange(0, maxLen);
+    return genStrLoop(len, "");
+}
+
+// Generate a random element from an Int array
+export function genChoiceInt(arr: Array<Int>, seed: Int) -> Int {
+    let idx = seed % arrayLength(arr);
+    let absIdx = if (idx < 0) { 0 - idx } else { idx };
+    return arr[absIdx];
+}
+
+// ── Reporting ─────────────────────────────────────────────────────────────────
+
+// Print a single property test result
+export interaction checkReport(name: String, passed: Bool) -> Bool {
+    if (passed) {
+        println("  PASS: " + name)
+    } else {
+        println("  FAIL: " + name)
+    };
+    return passed;
+}
+
+// Run N iterations of a boolean check and report
+// The caller provides the seed and runs the loop themselves.
+// Helper: accumulate failures in a loop
+export interaction countFailures(trials: Int, check: Bool) -> Int {
+    return if (check) { 0 } else { 1 };
+}
+
+// forAllReport: given a name, trial count, seed, and pass/fail count — report
+export interaction forAllReport(name: String, trials: Int, failures: Int) -> Bool {
+    let passed = failures == 0;
+    if (passed) {
+        println("  PASS: " + name + " (" + intStr(trials) + " trials)")
+    } else {
+        println("  FAIL: " + name + " (" + intStr(failures) + "/" + intStr(trials) + " failed)")
+    };
+    return passed;
+}
+
+function intStr(n: Int) -> String {
+    return if (n == 0) { "0" }
+           else if (n < 0) { "-" + posIntStr(0 - n) }
+           else { posIntStr(n) };
+}
+
+function posIntStr(n: Int) -> String {
+    return if (n == 0) { "" } else { posIntStr(n / 10) + digitCh(n % 10) };
+}
+
+function digitCh(d: Int) -> String {
+    return if (d == 0) { "0" } else if (d == 1) { "1" } else if (d == 2) { "2" }
+           else if (d == 3) { "3" } else if (d == 4) { "4" } else if (d == 5) { "5" }
+           else if (d == 6) { "6" } else if (d == 7) { "7" } else if (d == 8) { "8" }
+           else { "9" };
+}
+
+// ── Shrinking helpers (basic) ─────────────────────────────────────────────────
+
+// Shrink an Int toward 0
+export function shrinkInt(n: Int) -> Int {
+    return if (n > 0) { n - 1 } else if (n < 0) { n + 1 } else { 0 };
+}
+
+// Shrink a String by removing the last character
+export function shrinkString(s: String) -> String {
+    let n = strLength(s);
+    return if (n <= 0) { "" } else { strSlice(s, 0, n - 1) };
+}

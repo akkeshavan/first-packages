@@ -1,0 +1,46 @@
+import * "Prelude";
+import * "OS";
+import * "Rand";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    seedRand(42);
+    let a = nextInt();
+    seedRand(42);
+    let b = nextInt();
+    check(a == b, "seeded rand is deterministic");
+
+    seedRand(1);
+    let bv = nextBool();
+    check(bv == true || bv == false, "nextBool returns Bool");
+
+    seedRand(99);
+    let r1 = nextRange(10, 20);
+    check(r1 >= 10 && r1 <= 20, "nextRange(10,20) in bounds");
+
+    let r2 = nextRange(-5, 5);
+    check(r2 >= -5 && r2 <= 5, "nextRange(-5,5) in bounds");
+
+    let r3 = nextRange(7, 7);
+    check(r3 == 7, "nextRange(7,7) == 7");
+
+    seedRand(123);
+    let c1 = choiceInt([10, 20, 30, 40, 50]);
+    check(c1 == 10 || c1 == 20 || c1 == 30 || c1 == 40 || c1 == 50, "choiceInt picks from array");
+
+    let s1 = choiceStr(["a", "b", "c"]);
+    check(s1 == "a" || s1 == "b" || s1 == "c", "choiceStr picks from array");
+
+    seedRand(1);
+    let v1 = nextRange(0, 1000000);
+    let v2 = nextRange(0, 1000000);
+    check(v1 != v2, "consecutive calls differ");
+
+    println("rand: all passed");
+    exitProgram(0);
+}

@@ -1,0 +1,50 @@
+import * "Prelude";
+import * "OS";
+import * "Cli";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+function getStr(arr: Array<String>, i: Int) -> String { return arr[i]; }
+
+interaction main() -> Unit {
+    // --key=value
+    let r1 = argParse(["--output=foo.txt", "--verbose"]);
+    check(argFlag(r1, "output") == "foo.txt", "flag output=foo.txt");
+    check(argFlag(r1, "verbose") == "true", "flag verbose=true");
+    check(argFlag(r1, "missing") == "", "missing flag is empty");
+
+    // --key value
+    let r2 = argParse(["--name", "alice", "--count", "5"]);
+    check(argFlag(r2, "name") == "alice", "flag name alice");
+    check(argFlag(r2, "count") == "5", "flag count 5");
+
+    // -short flag
+    let r3 = argParse(["-v", "-o", "out.txt"]);
+    check(argFlag(r3, "v") == "true", "short -v is true");
+    check(argFlag(r3, "o") == "out.txt", "short -o out.txt");
+
+    // positionals
+    let r4 = argParse(["file1.txt", "file2.txt"]);
+    let pos4 = argPositionals(r4);
+    check(argPositionalCount(r4) == 2, "two positionals");
+    check(getStr(pos4, 0) == "file1.txt", "positional 0");
+    check(getStr(pos4, 1) == "file2.txt", "positional 1");
+
+    // mixed flags and positionals (use = to avoid ambiguity with positionals)
+    let r5 = argParse(["--debug", "--output=out", "src/main.first", "tests/"]);
+    check(argHasFlag(r5, "debug"), "debug flag present");
+    check(argFlag(r5, "output") == "out", "output flag");
+    check(argPositionalCount(r5) == 2, "two positionals in mixed");
+
+    // empty argv
+    let r6 = argParse([]);
+    check(argFlagCount(r6) == 0, "no flags in empty");
+    check(argPositionalCount(r6) == 0, "no positionals in empty");
+
+    println("cli: all passed");
+    exitProgram(0);
+}

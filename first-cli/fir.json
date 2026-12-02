@@ -1,0 +1,11 @@
+{
+  "name": "first-cli",
+  "version": "0.1.0",
+  "description": "CLI argument parsing for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-cli",
+  "docs": "https://github.com/akkeshavan/first-cli#readme",
+  "main": "src/cli.first",
+  "dependencies": {}
+}

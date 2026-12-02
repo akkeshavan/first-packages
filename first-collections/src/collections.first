@@ -1,0 +1,238 @@
+// first-collections: immutable sorted maps and sets (BST-based).
+// DMap<V>  — String-keyed BST map  (D = Dictionary)
+// DSet     — set of String values
+// IMap<V>  — Int-keyed BST map
+// ISet     — set of Int values
+//
+// All type names start with D or I, which sort before "Option"/"Result"
+// (Prelude types). Declaration order in this file matches alphabetical
+// order (DMap, DSet, IMap, ISet) so constructor tags stay consistent
+// between module compilation and user-code compilation.
+module Collections;
+import * "Prelude";
+
+// ── DMap<V>: String-keyed immutable BST ──────────────────────────────────────
+
+export type DMap<V> = DMLeaf | DMNode(String, V, DMap<V>, DMap<V>);
+
+function dmInsertH<V>(key: String, value: V, left: DMap<V>, right: DMap<V>, k: String, v: V) -> DMap<V> {
+    return if (k < key) { DMNode(key, value, dmInsert(left, k, v), right) }
+           else if (k > key) { DMNode(key, value, left, dmInsert(right, k, v)) }
+           else { DMNode(k, v, left, right) };
+}
+
+export function dmInsert<V>(m: DMap<V>, k: String, v: V) -> DMap<V> {
+    return match m {
+        DMLeaf => DMNode(k, v, DMLeaf, DMLeaf),
+        DMNode(key, value, left, right) => dmInsertH(key, value, left, right, k, v)
+    };
+}
+
+function dmGetH<V>(key: String, value: V, left: DMap<V>, right: DMap<V>, k: String) -> Option<V> {
+    return if (k == key) { some(value) }
+           else if (k < key) { dmGet(left, k) }
+           else { dmGet(right, k) };
+}
+
+export function dmGet<V>(m: DMap<V>, k: String) -> Option<V> {
+    return match m {
+        DMLeaf => none(),
+        DMNode(key, value, left, right) => dmGetH(key, value, left, right, k)
+    };
+}
+
+export function dmContains<V>(m: DMap<V>, k: String) -> Bool {
+    return match dmGet(m, k) { Some(v) => true, None => false };
+}
+
+function dmSizeH<V>(m: DMap<V>) -> Int {
+    return match m {
+        DMLeaf => 0,
+        DMNode(key, value, left, right) => 1 + dmSizeH(left) + dmSizeH(right)
+    };
+}
+
+export function dmSize<V>(m: DMap<V>) -> Int { return dmSizeH(m); }
+
+function dmRemoveMin<V>(m: DMap<V>) -> DMap<V> {
+    return match m {
+        DMLeaf => DMLeaf,
+        DMNode(key, value, DMLeaf, right) => right,
+        DMNode(key, value, left, right) => DMNode(key, value, dmRemoveMin(left), right)
+    };
+}
+
+function dmMerge<V>(left: DMap<V>, right: DMap<V>) -> DMap<V> {
+    return match left {
+        DMLeaf => right,
+        _ => match right {
+            DMLeaf => left,
+            DMNode(rk, rv, rl, rr) => DMNode(rk, rv, left, dmRemoveMin(right))
+        }
+    };
+}
+
+function dmRemoveH<V>(key: String, value: V, left: DMap<V>, right: DMap<V>, k: String) -> DMap<V> {
+    return if (k < key) { DMNode(key, value, dmRemove(left, k), right) }
+           else if (k > key) { DMNode(key, value, left, dmRemove(right, k)) }
+           else { dmMerge(left, right) };
+}
+
+export function dmRemove<V>(m: DMap<V>, k: String) -> DMap<V> {
+    return match m {
+        DMLeaf => DMLeaf,
+        DMNode(key, value, left, right) => dmRemoveH(key, value, left, right, k)
+    };
+}
+
+// ── DSet: set of String values ────────────────────────────────────────────────
+
+export type DSet = DSLeaf | DSNode(String, DSet, DSet);
+
+function dsInsertH(key: String, left: DSet, right: DSet, k: String) -> DSet {
+    return if (k < key) { DSNode(key, dsInsert(left, k), right) }
+           else if (k > key) { DSNode(key, left, dsInsert(right, k)) }
+           else { DSNode(key, left, right) };
+}
+
+export function dsInsert(s: DSet, k: String) -> DSet {
+    return match s {
+        DSLeaf => DSNode(k, DSLeaf, DSLeaf),
+        DSNode(key, left, right) => dsInsertH(key, left, right, k)
+    };
+}
+
+function dsMemberH(key: String, left: DSet, right: DSet, k: String) -> Bool {
+    return if (k == key) { true }
+           else if (k < key) { dsMember(left, k) }
+           else { dsMember(right, k) };
+}
+
+export function dsMember(s: DSet, k: String) -> Bool {
+    return match s {
+        DSLeaf => false,
+        DSNode(key, left, right) => dsMemberH(key, left, right, k)
+    };
+}
+
+function dsSizeH(s: DSet) -> Int {
+    return match s {
+        DSLeaf => 0,
+        DSNode(key, left, right) => 1 + dsSizeH(left) + dsSizeH(right)
+    };
+}
+
+export function dsSize(s: DSet) -> Int { return dsSizeH(s); }
+
+// ── IMap<V>: Int-keyed immutable BST ─────────────────────────────────────────
+
+export type IMap<V> = IMLeaf | IMNode(Int, V, IMap<V>, IMap<V>);
+
+function imInsertH<V>(key: Int, value: V, left: IMap<V>, right: IMap<V>, k: Int, v: V) -> IMap<V> {
+    return if (k < key) { IMNode(key, value, imInsert(left, k, v), right) }
+           else if (k > key) { IMNode(key, value, left, imInsert(right, k, v)) }
+           else { IMNode(k, v, left, right) };
+}
+
+export function imInsert<V>(m: IMap<V>, k: Int, v: V) -> IMap<V> {
+    return match m {
+        IMLeaf => IMNode(k, v, IMLeaf, IMLeaf),
+        IMNode(key, value, left, right) => imInsertH(key, value, left, right, k, v)
+    };
+}
+
+function imGetH<V>(key: Int, value: V, left: IMap<V>, right: IMap<V>, k: Int) -> Option<V> {
+    return if (k == key) { some(value) }
+           else if (k < key) { imGet(left, k) }
+           else { imGet(right, k) };
+}
+
+export function imGet<V>(m: IMap<V>, k: Int) -> Option<V> {
+    return match m {
+        IMLeaf => none(),
+        IMNode(key, value, left, right) => imGetH(key, value, left, right, k)
+    };
+}
+
+export function imContains<V>(m: IMap<V>, k: Int) -> Bool {
+    return match imGet(m, k) { Some(v) => true, None => false };
+}
+
+function imSizeH<V>(m: IMap<V>) -> Int {
+    return match m {
+        IMLeaf => 0,
+        IMNode(key, value, left, right) => 1 + imSizeH(left) + imSizeH(right)
+    };
+}
+
+export function imSize<V>(m: IMap<V>) -> Int { return imSizeH(m); }
+
+function imRemoveMin<V>(m: IMap<V>) -> IMap<V> {
+    return match m {
+        IMLeaf => IMLeaf,
+        IMNode(key, value, IMLeaf, right) => right,
+        IMNode(key, value, left, right) => IMNode(key, value, imRemoveMin(left), right)
+    };
+}
+
+function imMerge<V>(left: IMap<V>, right: IMap<V>) -> IMap<V> {
+    return match left {
+        IMLeaf => right,
+        _ => match right {
+            IMLeaf => left,
+            IMNode(rk, rv, rl, rr) => IMNode(rk, rv, left, imRemoveMin(right))
+        }
+    };
+}
+
+function imRemoveH<V>(key: Int, value: V, left: IMap<V>, right: IMap<V>, k: Int) -> IMap<V> {
+    return if (k < key) { IMNode(key, value, imRemove(left, k), right) }
+           else if (k > key) { IMNode(key, value, left, imRemove(right, k)) }
+           else { imMerge(left, right) };
+}
+
+export function imRemove<V>(m: IMap<V>, k: Int) -> IMap<V> {
+    return match m {
+        IMLeaf => IMLeaf,
+        IMNode(key, value, left, right) => imRemoveH(key, value, left, right, k)
+    };
+}
+
+// ── ISet: set of Int values ───────────────────────────────────────────────────
+
+export type ISet = ISLeaf | ISNode(Int, ISet, ISet);
+
+function isInsertH(key: Int, left: ISet, right: ISet, k: Int) -> ISet {
+    return if (k < key) { ISNode(key, isInsert(left, k), right) }
+           else if (k > key) { ISNode(key, left, isInsert(right, k)) }
+           else { ISNode(key, left, right) };
+}
+
+export function isInsert(s: ISet, k: Int) -> ISet {
+    return match s {
+        ISLeaf => ISNode(k, ISLeaf, ISLeaf),
+        ISNode(key, left, right) => isInsertH(key, left, right, k)
+    };
+}
+
+function isMemberH(key: Int, left: ISet, right: ISet, k: Int) -> Bool {
+    return if (k == key) { true }
+           else if (k < key) { isMember(left, k) }
+           else { isMember(right, k) };
+}
+
+export function isMember(s: ISet, k: Int) -> Bool {
+    return match s {
+        ISLeaf => false,
+        ISNode(key, left, right) => isMemberH(key, left, right, k)
+    };
+}
+
+function isSizeH(s: ISet) -> Int {
+    return match s {
+        ISLeaf => 0,
+        ISNode(key, left, right) => 1 + isSizeH(left) + isSizeH(right)
+    };
+}
+
+export function isSize(s: ISet) -> Int { return isSizeH(s); }

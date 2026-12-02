@@ -1,0 +1,51 @@
+import * "Prelude";
+import * "OS";
+import * "Collections";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    // IMap<V>: Int-keyed BST
+    let m0 : IMap<String> = IMLeaf;
+    let m1 = imInsert(m0, 5, "five");
+    let m2 = imInsert(m1, 3, "three");
+    let m3 = imInsert(m2, 7, "seven");
+    let m4 = imInsert(m3, 1, "one");
+
+    check(imContains(m4, 5), "imap contains 5");
+    check(imContains(m4, 1), "imap contains 1");
+    check(!imContains(m4, 9), "imap not contains 9");
+    check(imSize(m4) == 4, "imap size 4");
+
+    match imGet(m4, 3) { Some(v) => check(v == "three", "imap get 3"), None => fail("imap get 3 missing") };
+    match imGet(m4, 7) { Some(v) => check(v == "seven", "imap get 7"), None => fail("imap get 7 missing") };
+    match imGet(m4, 9) { Some(v) => fail("imap get 9 found"), None => check(true, "imap get 9 none") };
+
+    let m5 = imRemove(m4, 3);
+    check(!imContains(m5, 3), "imap removed 3");
+    check(imContains(m5, 5), "imap 5 after remove");
+    check(imSize(m5) == 3, "imap size 3 after remove");
+
+    // DMap<V>: String-keyed BST
+    let d0 : DMap<Int> = DMLeaf;
+    let d1 = dmInsert(d0, "b", 2);
+    let d2 = dmInsert(d1, "a", 1);
+    let d3 = dmInsert(d2, "c", 3);
+
+    check(dmContains(d3, "a"), "dmap contains a");
+    check(!dmContains(d3, "z"), "dmap not contains z");
+    check(dmSize(d3) == 3, "dmap size 3");
+
+    match dmGet(d3, "b") { Some(v) => check(v == 2, "dmap get b"), None => fail("dmap get b") };
+
+    let d4 = dmRemove(d3, "b");
+    check(!dmContains(d4, "b"), "dmap removed b");
+    check(dmSize(d4) == 2, "dmap size 2 after remove");
+
+    println("collections map: all passed");
+    exitProgram(0);
+}

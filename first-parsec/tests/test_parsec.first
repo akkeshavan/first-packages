@@ -1,0 +1,79 @@
+import * "Prelude";
+import * "OS";
+import * "Parsec";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    // pChar
+    check(brIsOk(runParser(pChar("h"), "hello")), "pChar matches");
+    check(brIsFail(runParser(pChar("x"), "hello")), "pChar mismatch");
+    check(brIsFail(runParser(pChar("h"), "")), "pChar empty input");
+
+    // pString
+    check(brIsOk(runParser(pString("hel"), "hello")), "pString prefix match");
+    check(brIsFail(runParser(pString("world"), "hello")), "pString mismatch");
+
+    // pDigit
+    check(brIsOk(runParser(pDigit(), "5")), "pDigit matches digit");
+    check(brIsFail(runParser(pDigit(), "a")), "pDigit rejects letter");
+
+    // pLetter
+    check(brIsOk(runParser(pLetter(), "a")), "pLetter matches");
+    check(brIsFail(runParser(pLetter(), "1")), "pLetter rejects digit");
+
+    // pInt
+    let ri = runParser(pInt(), "123abc");
+    check(brIsOk(ri), "pInt parses digits");
+    check(brGetInt(ri, -1) == 123, "pInt value");
+
+    // pMany
+    let rm = runParser(pMany(pDigit()), "456xyz");
+    check(brIsOk(rm), "pMany succeeds on digits");
+    check(brGet(rm, "") == "456", "pMany collected digits");
+
+    // pMany on empty input
+    let rm0 = runParser(pMany(pDigit()), "abc");
+    check(brIsOk(rm0), "pMany zero matches ok");
+    check(brGet(rm0, "x") == "", "pMany zero value is empty");
+
+    // pMany1
+    check(brIsOk(runParser(pMany1(pDigit()), "123")), "pMany1 succeeds");
+    check(brIsFail(runParser(pMany1(pDigit()), "abc")), "pMany1 fails on empty");
+
+    // pAlt
+    let p = pAlt(pChar("a"), pChar("b"));
+    check(brIsOk(runParser(p, "a")), "pAlt first branch");
+    check(brIsOk(runParser(p, "b")), "pAlt second branch");
+    check(brIsFail(runParser(p, "c")), "pAlt both fail");
+
+    // pSepBy (count-based)
+    let sl = runSepBy(pInt(), pChar(","), "1,2,3");
+    check(brIsOk(sl), "pSepBy parses list");
+    check(brGetInt(sl, 0) == 3, "pSepBy count 3");
+
+    // pBetween
+    let bp = runBetween(pChar("("), pInt(), pChar(")"), "(42)");
+    check(brIsOk(bp), "pBetween parses parens");
+    check(brGetInt(bp, -1) == 42, "pBetween value 42");
+
+    // pReturn
+    let pr = runParser(pReturnInt(99), "anything");
+    check(brIsOk(pr), "pReturn always ok");
+    check(brGetInt(pr, -1) == 99, "pReturn value 99");
+
+    // pFail
+    check(brIsFail(runParser(pFail("oops"), "anything")), "pFail always fails");
+
+    // pLexeme (skip leading spaces)
+    let rlex = runLexeme(pInt(), "   42");
+    check(brIsOk(rlex), "pLexeme skips spaces");
+    check(brGetInt(rlex, -1) == 42, "pLexeme value 42");
+
+    println("parsec: all passed");
+    exitProgram(0);
+}

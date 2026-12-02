@@ -1,0 +1,42 @@
+import * "Prelude";
+import * "OS";
+import * "Collections";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    // ISet: Int BST set
+    let s0 : ISet = ISLeaf;
+    let s1 = isInsert(s0, 5);
+    let s2 = isInsert(s1, 3);
+    let s3 = isInsert(s2, 7);
+
+    check(isMember(s3, 5), "iset member 5");
+    check(isMember(s3, 3), "iset member 3");
+    check(!isMember(s3, 9), "iset not member 9");
+    check(isSize(s3) == 3, "iset size 3");
+
+    let s4 = isInsert(s3, 5);
+    check(isSize(s4) == 3, "iset duplicate no growth");
+
+    // DSet: String BST set
+    let t0 : DSet = DSLeaf;
+    let t1 = dsInsert(t0, "b");
+    let t2 = dsInsert(t1, "a");
+    let t3 = dsInsert(t2, "c");
+
+    check(dsMember(t3, "a"), "dset member a");
+    check(dsMember(t3, "c"), "dset member c");
+    check(!dsMember(t3, "z"), "dset not member z");
+    check(dsSize(t3) == 3, "dset size 3");
+
+    let t4 = dsInsert(t3, "a");
+    check(dsSize(t4) == 3, "dset duplicate no growth");
+
+    println("collections set: all passed");
+    exitProgram(0);
+}

@@ -1,0 +1,274 @@
+// first-regex: backtracking regex engine.
+// API: matches, search, findSpan, replace, replaceAll
+// Supports: literals, . * + ? ^ $ | () [abc] [a-z] [^abc]
+//
+// Type name "BRe" (B < O) ensures consistent tags when imported.
+// Constructor declaration order matches alphabetical order.
+module Regex;
+import * "Prelude";
+
+// ── Regex AST ─────────────────────────────────────────────────────────────────
+// Constructor order = alphabetical order (required for tag stability)
+export type BRe =
+    BrAlt(BRe, BRe)
+  | BrAncE
+  | BrAncS
+  | BrAny
+  | BrDone
+  | BrGrp(BRe)
+  | BrLit(String)
+  | BrNeg(BRe)
+  | BrOpt(BRe)
+  | BrPls(BRe)
+  | BrSeq(BRe, BRe)
+  | BrStr(BRe);
+
+// BrP: parser result — node + next position in pattern string
+type BrP = BrP(BRe, Int);
+
+function bpNode(p: BrP) -> BRe { return match p { BrP(n, _) => n }; }
+function bpPos(p: BrP) -> Int  { return match p { BrP(_, i) => i }; }
+
+// ── String helpers ─────────────────────────────────────────────────────────────
+
+function ch(s: String, i: Int) -> String { return strSlice(s, i, i + 1); }
+
+function printableChars() -> String {
+    return " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+}
+
+function rangeStr(lo: String, hi: String) -> String {
+    let all = printableChars();
+    let li = strIndexOf(all, lo, 0);
+    let hi2 = strIndexOf(all, hi, 0);
+    return if (li < 0 || hi2 < 0 || li > hi2) { lo }
+           else { strSlice(all, li, hi2 + 1) };
+}
+
+function strToAlt(s: String, i: Int, n: Int) -> BRe {
+    return if (i + 1 >= n) { BrLit(ch(s, i)) }
+           else { BrAlt(BrLit(ch(s, i)), strToAlt(s, i + 1, n)) };
+}
+
+function strToAltFull(s: String) -> BRe {
+    let n = strLength(s);
+    return if (n == 0) { BrDone }
+           else { strToAlt(s, 0, n) };
+}
+
+// ── Parser ─────────────────────────────────────────────────────────────────────
+
+function parseAlt(pat: String, pos: Int, len: Int) -> BrP {
+    let p1 = parseSeq(pat, pos, len);
+    let n1 = bpNode(p1);
+    let i  = bpPos(p1);
+    return if (i < len && ch(pat, i) == "|") {
+        let p2 = parseAlt(pat, i + 1, len);
+        BrP(BrAlt(n1, bpNode(p2)), bpPos(p2))
+    } else {
+        p1
+    };
+}
+
+function parseSeq(pat: String, pos: Int, len: Int) -> BrP {
+    let p1 = parseAtom(pat, pos, len);
+    let n1 = bpNode(p1);
+    let i  = bpPos(p1);
+    let stop = i >= len || ch(pat, i) == "|" || ch(pat, i) == ")";
+    return if (stop) { p1 }
+           else {
+               let p2 = parseSeq(pat, i, len);
+               BrP(BrSeq(n1, bpNode(p2)), bpPos(p2))
+           };
+}
+
+function parseAtom(pat: String, pos: Int, len: Int) -> BrP {
+    let p1 = parsePrimary(pat, pos, len);
+    let n1 = bpNode(p1);
+    let i  = bpPos(p1);
+    return if (i >= len) { p1 }
+           else if (ch(pat, i) == "*") { BrP(BrStr(n1), i + 1) }
+           else if (ch(pat, i) == "+") { BrP(BrPls(n1), i + 1) }
+           else if (ch(pat, i) == "?") { BrP(BrOpt(n1), i + 1) }
+           else { p1 };
+}
+
+function parsePrimary(pat: String, pos: Int, len: Int) -> BrP {
+    return if (pos >= len) { BrP(BrDone, pos) }
+           else {
+               let c = ch(pat, pos);
+               if (c == ".") { BrP(BrAny, pos + 1) }
+               else if (c == "^") { BrP(BrAncS, pos + 1) }
+               else if (c == "$") { BrP(BrAncE, pos + 1) }
+               else if (c == "(") {
+                   let inner = parseAlt(pat, pos + 1, len);
+                   BrP(BrGrp(bpNode(inner)), bpPos(inner) + 1)
+               }
+               else if (c == "[") { parseClass(pat, pos + 1, len) }
+               else if (c == "\\") { BrP(BrLit(ch(pat, pos + 1)), pos + 2) }
+               else { BrP(BrLit(c), pos + 1) }
+           };
+}
+
+function parseClass(pat: String, pos: Int, len: Int) -> BrP {
+    let negated = pos < len && ch(pat, pos) == "^";
+    let start = if (negated) { pos + 1 } else { pos };
+    let result = collectClassChars(pat, start, len, "");
+    let chars = bpNode(result);
+    let after = bpPos(result);
+    return if (negated) { BrP(BrNeg(chars), after) }
+           else { BrP(chars, after) };
+}
+
+function collectClassChars(pat: String, pos: Int, len: Int, acc: String) -> BrP {
+    return if (pos >= len) { BrP(strToAltFull(acc), pos) }
+           else if (ch(pat, pos) == "]") { BrP(strToAltFull(acc), pos + 1) }
+           else {
+               let c = ch(pat, pos);
+               let isRange = pos + 2 < len && ch(pat, pos + 1) == "-" && ch(pat, pos + 2) != "]";
+               if (isRange) {
+                   let hi = ch(pat, pos + 2);
+                   let expanded = rangeStr(c, hi);
+                   collectClassChars(pat, pos + 3, len, acc + expanded)
+               } else {
+                   collectClassChars(pat, pos + 1, len, acc + c)
+               }
+           };
+}
+
+export function parse(pattern: String) -> BRe {
+    let len = strLength(pattern);
+    let p = parseAlt(pattern, 0, len);
+    return bpNode(p);
+}
+
+// ── Matcher ────────────────────────────────────────────────────────────────────
+
+function matchAt(re: BRe, text: String, pos: Int, len: Int) -> Option<Int> {
+    return match re {
+        BrDone    => some(pos),
+        BrAncS    => if (pos == 0) { some(0) } else { none() },
+        BrAncE    => if (pos == len) { some(pos) } else { none() },
+        BrAny     => if (pos < len) { some(pos + 1) } else { none() },
+        BrLit(c)  => if (pos < len && ch(text, pos) == c) { some(pos + 1) } else { none() },
+        BrGrp(r)  => matchAt(r, text, pos, len),
+        BrNeg(r)  => matchNeg(r, text, pos, len),
+        BrAlt(r1, r2) => matchAlt(r1, r2, text, pos, len),
+        BrSeq(r1, r2) => matchSeq(r1, r2, text, pos, len),
+        BrStr(r)  => some(matchGreedy(r, text, pos, len)),
+        BrPls(r)  => matchPlus(r, text, pos, len),
+        BrOpt(r)  => matchOpt(r, text, pos, len)
+    };
+}
+
+function matchNeg(r: BRe, text: String, pos: Int, len: Int) -> Option<Int> {
+    return if (pos >= len) { none() }
+           else {
+               let m = matchAt(r, text, pos, len);
+               match m { Some(_) => none(), None => some(pos + 1) }
+           };
+}
+
+function matchAlt(r1: BRe, r2: BRe, text: String, pos: Int, len: Int) -> Option<Int> {
+    let m1 = matchAt(r1, text, pos, len);
+    return match m1 { Some(_) => m1, None => matchAt(r2, text, pos, len) };
+}
+
+function matchSeq(r1: BRe, r2: BRe, text: String, pos: Int, len: Int) -> Option<Int> {
+    let m1 = matchAt(r1, text, pos, len);
+    return match m1 { None => none(), Some(p1) => matchAt(r2, text, p1, len) };
+}
+
+function matchGreedy(r: BRe, text: String, pos: Int, len: Int) -> Int {
+    let m = matchAt(r, text, pos, len);
+    return match m {
+        None => pos,
+        Some(p1) => if (p1 <= pos) { pos } else { matchGreedy(r, text, p1, len) }
+    };
+}
+
+function matchPlus(r: BRe, text: String, pos: Int, len: Int) -> Option<Int> {
+    let m1 = matchAt(r, text, pos, len);
+    return match m1 { None => none(), Some(p1) => some(matchGreedy(r, text, p1, len)) };
+}
+
+function matchOpt(r: BRe, text: String, pos: Int, len: Int) -> Option<Int> {
+    let m = matchAt(r, text, pos, len);
+    return match m { Some(_) => m, None => some(pos) };
+}
+
+// ── High-level API ─────────────────────────────────────────────────────────────
+
+export function matches(pattern: String, text: String) -> Bool {
+    let re = parse(pattern);
+    let len = strLength(text);
+    let m = matchAt(re, text, 0, len);
+    return match m { None => false, Some(p) => p == len };
+}
+
+function trySearch(re: BRe, text: String, pos: Int, len: Int) -> Bool {
+    return if (pos > len) { false }
+           else {
+               let m = matchAt(re, text, pos, len);
+               match m { Some(_) => true, None => trySearch(re, text, pos + 1, len) }
+           };
+}
+
+export function search(pattern: String, text: String) -> Bool {
+    let re = parse(pattern);
+    let len = strLength(text);
+    return trySearch(re, text, 0, len);
+}
+
+function tryFind(re: BRe, text: String, pos: Int, len: Int) -> Option<Array<Int>> {
+    return if (pos > len) { none() }
+           else {
+               let m = matchAt(re, text, pos, len);
+               match m {
+                   Some(endPos) => some([pos, endPos]),
+                   None => tryFind(re, text, pos + 1, len)
+               }
+           };
+}
+
+export function findSpan(pattern: String, text: String) -> Option<Array<Int>> {
+    let re = parse(pattern);
+    let len = strLength(text);
+    return tryFind(re, text, 0, len);
+}
+
+function spanStart(arr: Array<Int>) -> Int { return arr[0]; }
+function spanEnd(arr: Array<Int>)   -> Int { return arr[1]; }
+
+export function replace(pattern: String, repl: String, text: String) -> String {
+    let re = parse(pattern);
+    let len = strLength(text);
+    let m = tryFind(re, text, 0, len);
+    return match m {
+        None => text,
+        Some(span) => strSlice(text, 0, spanStart(span)) + repl + strSlice(text, spanEnd(span), len)
+    };
+}
+
+function replaceAllFrom(re: BRe, repl: String, text: String, pos: Int, len: Int, acc: String) -> String {
+    return if (pos > len) { acc }
+           else {
+               let m = tryFind(re, text, pos, len);
+               match m {
+                   None => acc + strSlice(text, pos, len),
+                   Some(span) => {
+                       let s = spanStart(span);
+                       let e = spanEnd(span);
+                       let advance = if (e > pos) { e } else { pos + 1 };
+                       replaceAllFrom(re, repl, text, advance, len,
+                           acc + strSlice(text, pos, s) + repl)
+                   }
+               }
+           };
+}
+
+export function replaceAll(pattern: String, repl: String, text: String) -> String {
+    let re = parse(pattern);
+    let len = strLength(text);
+    return replaceAllFrom(re, repl, text, 0, len, "");
+}

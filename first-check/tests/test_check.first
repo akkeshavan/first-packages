@@ -1,0 +1,139 @@
+import * "Prelude";
+import * "OS";
+import * "Rand";
+import * "Check";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+// Property loop helpers: run property N times, count failures
+interaction loopAddComm(i: Int, trials: Int, fails: Int) -> Int {
+    return if (i >= trials) { fails }
+           else {
+               let a = genInt(-100, 100);
+               let b = genInt(-100, 100);
+               let ok = a + b == b + a;
+               loopAddComm(i + 1, trials, if (ok) { fails } else { fails + 1 })
+           };
+}
+
+interaction loopAddAssoc(i: Int, trials: Int, fails: Int) -> Int {
+    return if (i >= trials) { fails }
+           else {
+               let a = genInt(-50, 50);
+               let b = genInt(-50, 50);
+               let c = genInt(-50, 50);
+               let ok = (a + b) + c == a + (b + c);
+               loopAddAssoc(i + 1, trials, if (ok) { fails } else { fails + 1 })
+           };
+}
+
+interaction loopDoubleNeg(i: Int, trials: Int, fails: Int) -> Int {
+    return if (i >= trials) { fails }
+           else {
+               let n = genInt(-1000, 1000);
+               let ok = (0 - (0 - n)) == n;
+               loopDoubleNeg(i + 1, trials, if (ok) { fails } else { fails + 1 })
+           };
+}
+
+interaction loopStrLen(i: Int, trials: Int, fails: Int) -> Int {
+    return if (i >= trials) { fails }
+           else {
+               let s = genString(20);
+               let ok = strLength(s) >= 0;
+               loopStrLen(i + 1, trials, if (ok) { fails } else { fails + 1 })
+           };
+}
+
+interaction loopAbsPos(i: Int, trials: Int, fails: Int) -> Int {
+    return if (i >= trials) { fails }
+           else {
+               let n = genInt(-1000, 1000);
+               let absN = if (n < 0) { 0 - n } else { n };
+               let ok = absN >= 0;
+               loopAbsPos(i + 1, trials, if (ok) { fails } else { fails + 1 })
+           };
+}
+
+interaction loopGenBool(i: Int, trials: Int, trueCount: Int) -> Int {
+    return if (i >= trials) { trueCount }
+           else {
+               let b = genBool();
+               loopGenBool(i + 1, trials, if (b) { trueCount + 1 } else { trueCount })
+           };
+}
+
+interaction main() -> Unit {
+    // commutativity of addition
+    seedRand(42);
+    let f1 = loopAddComm(0, 100, 0);
+    let p1 = forAllReport("add commutative", 100, f1);
+    check(p1, "add commutative passed");
+
+    // associativity of addition
+    seedRand(99);
+    let f2 = loopAddAssoc(0, 100, 0);
+    let p2 = forAllReport("add associative", 100, f2);
+    check(p2, "add associative passed");
+
+    // double negation: -(-n) == n
+    seedRand(7);
+    let f3 = loopDoubleNeg(0, 100, 0);
+    let p3 = forAllReport("double negation", 100, f3);
+    check(p3, "double negation passed");
+
+    // string length is always >= 0
+    seedRand(13);
+    let f4 = loopStrLen(0, 50, 0);
+    let p4 = forAllReport("string length >= 0", 50, f4);
+    check(p4, "string length passed");
+
+    // abs(n) >= 0 for all n
+    seedRand(1337);
+    let f5 = loopAbsPos(0, 100, 0);
+    let p5 = forAllReport("abs(n) >= 0", 100, f5);
+    check(p5, "abs positive passed");
+
+    // genBool generates both true and false over enough trials
+    seedRand(42);
+    let trueCount = loopGenBool(0, 100, 0);
+    check(trueCount > 10 && trueCount < 90, "genBool is roughly fair");
+    println("  genBool true count: " + intToStr(trueCount) + "/100");
+
+    // shrinkInt
+    check(shrinkInt(5) == 4, "shrinkInt(5)=4");
+    check(shrinkInt(-3) == -2, "shrinkInt(-3)=-2");
+    check(shrinkInt(0) == 0, "shrinkInt(0)=0");
+
+    // shrinkString
+    check(shrinkString("hello") == "hell", "shrinkString");
+    check(shrinkString("") == "", "shrinkString empty");
+
+    // checkReport returns the bool
+    let reported = checkReport("manual property", 2 + 2 == 4);
+    check(reported, "checkReport returns bool");
+
+    println("check: all passed");
+    exitProgram(0);
+}
+
+function intToStr(n: Int) -> String {
+    return if (n == 0) { "0" }
+           else if (n < 0) { "-" + posStr(0 - n) }
+           else { posStr(n) };
+}
+
+function posStr(n: Int) -> String {
+    return if (n == 0) { "" } else { posStr(n / 10) + dChar(n % 10) };
+}
+
+function dChar(d: Int) -> String {
+    return if (d == 0) { "0" } else if (d == 1) { "1" } else if (d == 2) { "2" }
+           else if (d == 3) { "3" } else if (d == 4) { "4" } else if (d == 5) { "5" }
+           else if (d == 6) { "6" } else if (d == 7) { "7" } else if (d == 8) { "8" }
+           else { "9" };
+}

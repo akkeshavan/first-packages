@@ -1,0 +1,11 @@
+{
+  "name": "first-parsec",
+  "version": "0.1.0",
+  "description": "Parser combinators for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-parsec",
+  "docs": "https://github.com/akkeshavan/first-parsec#readme",
+  "main": "src/parsec.first",
+  "dependencies": {}
+}

@@ -5,9 +5,10 @@
     "first-check": {
       "version": "0.1.0",
       "description": "Property-based testing for First",
-      "repo": "akkeshavan/first-check",
-      "docs": "https://github.com/akkeshavan/first-check#readme",
-      "main": "src/check.first",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-check",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-check",
+      "main": "first-check/src/check.first",
       "dependencies": {
         "first-rand": "^0.1.0"
       }
@@ -15,41 +16,46 @@
     "first-cli": {
       "version": "0.1.0",
       "description": "CLI argument parsing for First",
-      "repo": "akkeshavan/first-cli",
-      "docs": "https://github.com/akkeshavan/first-cli#readme",
-      "main": "src/cli.first",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-cli",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-cli",
+      "main": "first-cli/src/cli.first",
       "dependencies": {}
     },
     "first-collections": {
       "version": "0.1.0",
       "description": "Immutable Map and Set (BST-based) for First",
-      "repo": "akkeshavan/first-collections",
-      "docs": "https://github.com/akkeshavan/first-collections#readme",
-      "main": "src/collections.first",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-collections",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-collections",
+      "main": "first-collections/src/collections.first",
       "dependencies": {}
     },
     "first-parsec": {
       "version": "0.1.0",
       "description": "Parser combinators for First",
-      "repo": "akkeshavan/first-parsec",
-      "docs": "https://github.com/akkeshavan/first-parsec#readme",
-      "main": "src/parsec.first",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-parsec",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-parsec",
+      "main": "first-parsec/src/parsec.first",
       "dependencies": {}
     },
     "first-rand": {
       "version": "0.1.0",
       "description": "Random number generation for First",
-      "repo": "akkeshavan/first-rand",
-      "docs": "https://github.com/akkeshavan/first-rand#readme",
-      "main": "src/rand.first",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-rand",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-rand",
+      "main": "first-rand/src/rand.first",
       "dependencies": {}
     },
     "first-regex": {
       "version": "0.1.0",
       "description": "Pattern matching and regular expressions for First",
-      "repo": "akkeshavan/first-regex",
-      "docs": "https://github.com/akkeshavan/first-regex#readme",
-      "main": "src/regex.first",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-regex",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-regex",
+      "main": "first-regex/src/regex.first",
       "dependencies": {}
     }
   }

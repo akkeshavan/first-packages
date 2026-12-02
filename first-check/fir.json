@@ -1,0 +1,13 @@
+{
+  "name": "first-check",
+  "version": "0.1.0",
+  "description": "Property-based testing for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-check",
+  "docs": "https://github.com/akkeshavan/first-check#readme",
+  "main": "src/check.first",
+  "dependencies": {
+    "first-rand": "^0.1.0"
+  }
+}

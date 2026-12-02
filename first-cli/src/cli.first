@@ -1,0 +1,99 @@
+// first-cli: command-line argument parsing.
+// argParse(argv)      -> ArgResult
+// argFlag(r, name)    -> String  (value, or "" if absent)
+// argHasFlag(r, name) -> Bool
+// argPositionals(r)   -> Array<String>
+module Cli;
+import * "Prelude";
+
+// ArgResult(flag-keys, flag-vals, positionals)
+// Constructor name "Ar" < "Option" alphabetically — tag stable across imports.
+export type ArgResult = ArEmpty | Ar(Array<String>, Array<String>, Array<String>);
+
+function arKeys(r: ArgResult) -> Array<String> {
+    return match r { ArEmpty => [], Ar(ks, vs, ps) => ks };
+}
+
+function arVals(r: ArgResult) -> Array<String> {
+    return match r { ArEmpty => [], Ar(ks, vs, ps) => vs };
+}
+
+function arPos(r: ArgResult) -> Array<String> {
+    return match r { ArEmpty => [], Ar(ks, vs, ps) => ps };
+}
+
+export function argPositionals(r: ArgResult) -> Array<String> {
+    return arPos(r);
+}
+
+export function argPositionalCount(r: ArgResult) -> Int {
+    return arrayLength(arPos(r));
+}
+
+function getStr(arr: Array<String>, i: Int) -> String { return arr[i]; }
+
+function findIn(keys: Array<String>, vals: Array<String>, name: String, i: Int) -> String {
+    return if (i >= arrayLength(keys)) { "" }
+           else if (getStr(keys, i) == name) { getStr(vals, i) }
+           else { findIn(keys, vals, name, i + 1) };
+}
+
+export function argFlag(r: ArgResult, name: String) -> String {
+    return findIn(arKeys(r), arVals(r), name, 0);
+}
+
+export function argHasFlag(r: ArgResult, name: String) -> Bool {
+    return argFlag(r, name) != "";
+}
+
+export function argFlagCount(r: ArgResult) -> Int {
+    return arrayLength(arKeys(r));
+}
+
+function isFlag(s: String) -> Bool {
+    return strStartsWith(s, "-", 0);
+}
+
+function stripDashes(s: String) -> String {
+    return if (strStartsWith(s, "--", 0)) { strSlice(s, 2, strLength(s)) }
+           else if (strStartsWith(s, "-", 0)) { strSlice(s, 1, strLength(s)) }
+           else { s };
+}
+
+function splitEq(s: String) -> Array<String> {
+    let idx = strIndexOf(s, "=", 0);
+    return if (idx < 0) { [s] }
+           else { [strSlice(s, 0, idx), strSlice(s, idx + 1, strLength(s))] };
+}
+
+function appendStr(arr: Array<String>, s: String) -> Array<String> {
+    return match insertAt(arr, s, arrayLength(arr)) { Some(r) => r, None => arr };
+}
+
+function doParse(argv: Array<String>, i: Int, ks: Array<String>, vs: Array<String>, ps: Array<String>) -> ArgResult {
+    return if (i >= arrayLength(argv)) { Ar(ks, vs, ps) }
+           else {
+               let tok = getStr(argv, i);
+               if (isFlag(tok)) {
+                   let stripped = stripDashes(tok);
+                   let parts = splitEq(stripped);
+                   if (arrayLength(parts) == 2) {
+                       doParse(argv, i + 1, appendStr(ks, getStr(parts, 0)), appendStr(vs, getStr(parts, 1)), ps)
+                   } else {
+                       let k = stripped;
+                       let ni = i + 1;
+                       if (ni < arrayLength(argv) && !isFlag(getStr(argv, ni))) {
+                           doParse(argv, ni + 1, appendStr(ks, k), appendStr(vs, getStr(argv, ni)), ps)
+                       } else {
+                           doParse(argv, ni, appendStr(ks, k), appendStr(vs, "true"), ps)
+                       }
+                   }
+               } else {
+                   doParse(argv, i + 1, ks, vs, appendStr(ps, tok))
+               }
+           };
+}
+
+export function argParse(argv: Array<String>) -> ArgResult {
+    return doParse(argv, 0, [], [], []);
+}

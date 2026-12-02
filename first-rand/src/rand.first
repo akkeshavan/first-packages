@@ -1,0 +1,34 @@
+// first-rand: random number generation via libc rand/srand.
+module Rand;
+import * "Prelude";
+
+extern interaction rand() -> Int;
+extern interaction srand(seed: Int) -> Unit;
+
+export interaction seedRand(s: Int) -> Unit {
+    srand(s);
+}
+
+export interaction nextInt() -> Int {
+    return rand();
+}
+
+export interaction nextBool() -> Bool {
+    return rand() % 2 == 0;
+}
+
+export interaction nextRange(lo: Int, hi: Int) -> Int {
+    let span = hi - lo + 1;
+    return lo + (rand() % span);
+}
+
+function pickInt(arr: Array<Int>, i: Int) -> Int { return arr[i]; }
+function pickStr(arr: Array<String>, i: Int) -> String { return arr[i]; }
+
+export interaction choiceInt(arr: Array<Int>) -> Int {
+    return pickInt(arr, rand() % arrayLength(arr));
+}
+
+export interaction choiceStr(arr: Array<String>) -> String {
+    return pickStr(arr, rand() % arrayLength(arr));
+}

@@ -1,0 +1,11 @@
+{
+  "name": "first-collections",
+  "version": "0.1.0",
+  "description": "Immutable Map and Set (AVL tree) for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-collections",
+  "docs": "https://github.com/akkeshavan/first-collections#readme",
+  "main": "src/collections.first",
+  "dependencies": {}
+}

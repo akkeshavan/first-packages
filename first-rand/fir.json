@@ -1,0 +1,11 @@
+{
+  "name": "first-rand",
+  "version": "0.1.0",
+  "description": "Random number generation for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-rand",
+  "docs": "https://github.com/akkeshavan/first-rand#readme",
+  "main": "src/rand.first",
+  "dependencies": {}
+}

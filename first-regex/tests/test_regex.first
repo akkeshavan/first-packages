@@ -1,0 +1,83 @@
+import * "Prelude";
+import * "OS";
+import * "Regex";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+function getInt(arr: Array<Int>, i: Int) -> Int { return arr[i]; }
+
+interaction main() -> Unit {
+    // Literals
+    check(matches("hello", "hello"), "literal exact match");
+    check(!matches("hello", "world"), "literal mismatch");
+    check(!matches("hello", "hell"), "literal too short");
+    check(!matches("hell", "hello"), "literal too long");
+
+    // Dot (any char)
+    check(matches("h.llo", "hello"), ". matches any char");
+    check(matches("h.llo", "hXllo"), ". matches X");
+    check(!matches("h.llo", "hllo"), ". requires a char");
+
+    // Star
+    check(matches("a*", ""), "a* matches empty");
+    check(matches("a*", "aaa"), "a* matches aaa");
+    check(matches("ab*c", "ac"), "ab* matches zero b");
+    check(matches("ab*c", "abbbc"), "ab* matches many b");
+
+    // Plus
+    check(!matches("a+", ""), "a+ rejects empty");
+    check(matches("a+", "a"), "a+ matches one");
+    check(matches("a+", "aaa"), "a+ matches many");
+
+    // Optional
+    check(matches("colou?r", "color"), "u? matches zero");
+    check(matches("colou?r", "colour"), "u? matches one");
+    check(!matches("colou?r", "colouur"), "u? rejects two");
+
+    // Anchors
+    check(matches("^hello$", "hello"), "^hello$ full match");
+    check(search("^hel", "hello world"), "^ at start");
+    check(!search("^world", "hello world"), "^ not mid-string");
+
+    // Character classes
+    check(matches("[aeiou]", "a"), "[aeiou] matches a");
+    check(!matches("[aeiou]", "b"), "[aeiou] rejects b");
+    check(matches("[a-z]+", "hello"), "[a-z]+ all lowercase");
+    check(!matches("[a-z]+", "Hello"), "[a-z]+ rejects uppercase");
+    check(matches("[^aeiou]+", "rhythm"), "[^aeiou]+ all consonants");
+
+    // Alternation
+    check(matches("cat|dog", "cat"), "cat|dog matches cat");
+    check(matches("cat|dog", "dog"), "cat|dog matches dog");
+    check(!matches("cat|dog", "fish"), "cat|dog rejects fish");
+
+    // Grouping
+    check(matches("(ab)+", "ababab"), "(ab)+ matches ababab");
+    check(!matches("(ab)+", "abba"), "(ab)+ rejects abba");
+
+    // search (anywhere in string)
+    check(search("[0-9]+", "price: 42 dollars"), "search finds digits");
+    check(!search("[0-9]+", "no digits here"), "search not found");
+
+    // findSpan
+    let f = findSpan("[0-9]+", "code: 404 error");
+    let found = match f { Some(_) => true, None => false };
+    check(found, "findSpan returns Some");
+    let span = match f { Some(a) => a, None => [0, 0] };
+    check(getInt(span, 0) == 6 && getInt(span, 1) == 9, "findSpan span correct");
+
+    // replace
+    let replaced = replace("[0-9]+", "NUM", "item 42 costs 7");
+    check(replaced == "item NUM costs 7", "replace first match");
+
+    // replaceAll
+    let replacedAll = replaceAll("[0-9]+", "N", "1 and 2 and 3");
+    check(replacedAll == "N and N and N", "replaceAll all matches");
+
+    println("regex: all passed");
+    exitProgram(0);
+}

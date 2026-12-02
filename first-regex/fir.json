@@ -1,0 +1,11 @@
+{
+  "name": "first-regex",
+  "version": "0.1.0",
+  "description": "Pattern matching and regular expressions for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-regex",
+  "docs": "https://github.com/akkeshavan/first-regex#readme",
+  "main": "src/regex.first",
+  "dependencies": {}
+}
