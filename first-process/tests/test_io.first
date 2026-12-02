@@ -1,0 +1,52 @@
+import * "Prelude";
+import * "OS";
+import * "IO";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    // getCwd returns a non-empty string
+    let cwd = getCwd();
+    check(strLength(cwd) > 0, "getCwd non-empty");
+
+    // getPid returns a positive integer
+    let pid = getPid();
+    check(pid > 0, "getPid positive");
+
+    // writeFile / readFile round-trip
+    let path = "/tmp/first_io_test.txt";
+    let content = "hello from first-io\n";
+    writeFile(path, content);
+    check(fileExists(path), "fileExists after write");
+    let got = readFile(path);
+    check(got == content, "readFile round-trip");
+
+    // appendFile
+    appendFile(path, "appended\n");
+    let got2 = readFile(path);
+    check(got2 == content + "appended\n", "appendFile");
+
+    // deleteFile
+    deleteFile(path);
+    check(!fileExists(path), "fileExists false after delete");
+
+    // makeDir / listDir
+    let dir = "/tmp/first_io_dir_test";
+    let made = makeDir(dir);
+    check(made, "makeDir");
+    writeFile(dir + "/a.txt", "a");
+    writeFile(dir + "/b.txt", "b");
+    let entries = listDir(dir);
+    check(arrayLength(entries) == 2, "listDir count");
+
+    // sleepMs (just ensure it doesn't crash)
+    sleepMs(1);
+    pass();
+
+    println("io: all passed");
+    exitProgram(0);
+}

@@ -1,0 +1,12 @@
+{
+  "name": "first-process",
+  "version": "0.1.0",
+  "description": "Process info, working directory, sleep, and mkdir for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-packages",
+  "subdir": "first-process",
+  "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-process",
+  "main": "first-process/src/process.first",
+  "dependencies": {}
+}

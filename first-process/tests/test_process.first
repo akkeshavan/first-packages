@@ -1,0 +1,31 @@
+import * "Prelude";
+import * "OS";
+import * "Process";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    // getCwd returns a non-empty string
+    let cwd = getCwd();
+    check(strLength(cwd) > 0, "getCwd non-empty");
+
+    // getPid returns a positive integer
+    let pid = getPid();
+    check(pid > 0, "getPid positive");
+
+    // makeDir
+    let dir = "/tmp/first_process_test_dir";
+    let made = makeDir(dir);
+    check(made, "makeDir");
+
+    // sleepMs (just ensure it doesn't crash)
+    sleepMs(1);
+    pass();
+
+    println("process: all passed");
+    exitProgram(0);
+}

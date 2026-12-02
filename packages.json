@@ -57,6 +57,15 @@
       "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-regex",
       "main": "first-regex/src/regex.first",
       "dependencies": {}
+    },
+    "first-process": {
+      "version": "0.1.0",
+      "description": "Process info, working directory, sleep, and mkdir for First",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-process",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-process",
+      "main": "first-process/src/process.first",
+      "dependencies": {}
     }
   }
 }
