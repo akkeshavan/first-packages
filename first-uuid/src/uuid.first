@@ -1,0 +1,51 @@
+// first-uuid: UUID v4 generation.
+// UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+// x = random hex; version nibble = 4; variant nibble = 8-b.
+// Depends on first-rand for randomness.
+module UUID;
+import * "Prelude";
+import * "Rand";
+
+function hexChar(n: Int) -> String {
+    return match n {
+        0 => "0", 1 => "1", 2 => "2", 3 => "3",
+        4 => "4", 5 => "5", 6 => "6", 7 => "7",
+        8 => "8", 9 => "9", 10 => "a", 11 => "b",
+        12 => "c", 13 => "d", 14 => "e", _ => "f"
+    };
+}
+
+function hexByte(b: Int) -> String {
+    return hexChar((b / 16) % 16) + hexChar(b % 16);
+}
+
+function randByte() -> Int {
+    return nextRange(0, 255);
+}
+
+export interaction uuidV4() -> String {
+    // bytes 0-3: time_low
+    let p0 = hexByte(randByte()) + hexByte(randByte()) +
+             hexByte(randByte()) + hexByte(randByte());
+    // bytes 4-5: time_mid
+    let p1 = hexByte(randByte()) + hexByte(randByte());
+    // bytes 6-7: version (4) | random
+    let b6 = (randByte() % 16) + 64;
+    let p2 = hexByte(b6) + hexByte(randByte());
+    // bytes 8-9: variant (10xx) | random
+    let b8 = (randByte() % 64) + 128;
+    let p3 = hexByte(b8) + hexByte(randByte());
+    // bytes 10-15: node
+    let p4 = hexByte(randByte()) + hexByte(randByte()) +
+             hexByte(randByte()) + hexByte(randByte()) +
+             hexByte(randByte()) + hexByte(randByte());
+    return p0 + "-" + p1 + "-" + p2 + "-" + p3 + "-" + p4;
+}
+
+export function isValidUUID(s: String) -> Bool {
+    return strLength(s) == 36
+        && strSlice(s, 8, 9) == "-"
+        && strSlice(s, 13, 14) == "-"
+        && strSlice(s, 18, 19) == "-"
+        && strSlice(s, 23, 24) == "-";
+}

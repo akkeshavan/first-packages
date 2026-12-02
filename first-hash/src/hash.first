@@ -1,0 +1,39 @@
+// first-hash: cryptographic and non-cryptographic hash functions.
+// sha256sum: returns 64-char hex digest (SHA-256).
+// djb2, sdbm: fast non-cryptographic hashes, return Int.
+module Hash;
+import * "Prelude";
+
+export function sha256sum(s: String) -> String {
+    return sha256(s);
+}
+
+export interaction djb2(s: String) -> Int {
+    let n = strLength(s);
+    var h: Int = 5381;
+    var i: Int = 0;
+    loop {
+        if (i >= n) {
+            break;
+        } else {
+            h = h * 33 + strCharAt(s, i);
+            i = i + 1;
+        };
+    };
+    return h;
+}
+
+export interaction sdbm(s: String) -> Int {
+    let n = strLength(s);
+    var h: Int = 0;
+    var i: Int = 0;
+    loop {
+        if (i >= n) {
+            break;
+        } else {
+            h = strCharAt(s, i) + h * 65599;
+            i = i + 1;
+        };
+    };
+    return h;
+}

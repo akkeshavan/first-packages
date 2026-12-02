@@ -66,6 +66,44 @@
       "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-process",
       "main": "first-process/src/process.first",
       "dependencies": {}
+    },
+    "first-uuid": {
+      "version": "0.1.0",
+      "description": "UUID v4 generation and validation for First",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-uuid",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-uuid",
+      "main": "first-uuid/src/uuid.first",
+      "dependencies": {
+        "first-rand": "^0.1.0"
+      }
+    },
+    "first-base64": {
+      "version": "0.1.0",
+      "description": "Base64 encode and decode (RFC 4648) for First",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-base64",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-base64",
+      "main": "first-base64/src/base64.first",
+      "dependencies": {}
+    },
+    "first-hash": {
+      "version": "0.1.0",
+      "description": "SHA-256, djb2, and sdbm hash functions for First",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-hash",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-hash",
+      "main": "first-hash/src/hash.first",
+      "dependencies": {}
+    },
+    "first-log": {
+      "version": "0.1.0",
+      "description": "Structured logging with Debug/Info/Warn/Error levels for First",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-log",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-log",
+      "main": "first-log/src/log.first",
+      "dependencies": {}
     }
   }
 }

@@ -1,0 +1,19 @@
+// first-base64: Base64 encode and decode (RFC 4648).
+// Thin wrapper over the runtime's C base64 implementation.
+module Base64;
+import * "Prelude";
+
+export function encode(s: String) -> String {
+    return base64EncodeStr(s);
+}
+
+export function decode(s: String) -> Option<String> {
+    let n = strLength(s);
+    return if (n == 0) {
+        some("")
+    } else if (n % 4 != 0) {
+        none()
+    } else {
+        some(base64DecodeStr(s))
+    };
+}

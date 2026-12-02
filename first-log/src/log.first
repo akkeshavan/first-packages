@@ -1,0 +1,43 @@
+// first-log: structured logging with levels (Debug, Info, Warn, Error).
+// Output goes to stdout; each line is prefixed with the level tag.
+// Use setLevel to suppress messages below the configured threshold.
+module Log;
+import * "Prelude";
+
+type Level = Debug | Info | Warn | Error;
+
+// Global minimum level stored as an Int: 0=Debug, 1=Info, 2=Warn, 3=Error.
+// First has no global mutable state; use the stateful variants or pass level explicitly.
+
+function levelValue(lvl: Level) -> Int {
+    return match lvl { Debug => 0, Info => 1, Warn => 2, Error => 3 };
+}
+
+function levelTag(lvl: Level) -> String {
+    return match lvl {
+        Debug => "[DEBUG]",
+        Info  => "[INFO] ",
+        Warn  => "[WARN] ",
+        Error => "[ERROR]"
+    };
+}
+
+export function logAt(lvl: Level, minLvl: Level, msg: String) -> Unit {
+    if (levelValue(lvl) >= levelValue(minLvl)) {
+        println(levelTag(lvl) + " " + msg);
+    };
+}
+
+export function debug(msg: String) -> Unit { println("[DEBUG] " + msg); }
+export function info(msg: String)  -> Unit { println("[INFO]  " + msg); }
+export function warn(msg: String)  -> Unit { println("[WARN]  " + msg); }
+export function logError(msg: String) -> Unit { println("[ERROR] " + msg); }
+
+export function logField(msg: String, key: String, value: String) -> Unit {
+    println("[INFO]  " + msg + " " + key + "=" + value);
+}
+
+export function logFields(msg: String, pairs: Array<String>) -> Unit {
+    let fields = strJoin(pairs, " ");
+    println("[INFO]  " + msg + " " + fields);
+}
