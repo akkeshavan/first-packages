@@ -3,27 +3,7 @@
 module Process;
 import * "Prelude";
 
-extern interaction first_get_cwd() -> String;
-extern interaction first_mkdir(path: String) -> Bool;
-extern interaction first_getpid() -> Int;
-extern interaction first_sleep(ms: Int) -> Unit;
-
-// Return current working directory.
-export interaction getCwd() -> String {
-    return first_get_cwd();
-}
-
-// Create a directory at path. Returns true on success.
-export interaction makeDir(path: String) -> Bool {
-    return first_mkdir(path);
-}
-
-// Return current process ID.
-export interaction getPid() -> Int {
-    return first_getpid();
-}
-
-// Sleep for ms milliseconds.
-export interaction sleepMs(ms: Int) -> Unit {
-    first_sleep(ms);
-}
+export interaction getCwd() -> String;
+export interaction getPid() -> Int;
+export interaction sleepMs(ms: Int) -> Unit;
+export interaction makeDir(path: String) -> Bool;
