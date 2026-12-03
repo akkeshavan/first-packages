@@ -1,0 +1,117 @@
+name: Release first-base64
+
+on:
+  push:
+    tags:
+      - 'first-base64-v[0-9]*'
+
+env:
+  FIRSTC_VERSION: "0.5.5"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: darwin-arm64
+            firstc_archive: Darwin-arm64
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+            firstc_archive: Linux-x86_64
+
+    runs-on: ${{ matrix.os }}
+    name: Build ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies (Linux)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo add-apt-repository universe -y
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev libantlr4-runtime-dev libz3-dev
+
+      - name: Install system dependencies (macOS)
+        if: startsWith(matrix.os, 'macos')
+        run: brew install llvm antlr4-cpp-runtime bdw-gc z3 sqlite3
+
+      - name: Install firstc (macOS)
+        if: startsWith(matrix.os, 'macos')
+        run: |
+          URL="https://github.com/akkeshavan/first/releases/download/v${{env.FIRSTC_VERSION}}/first-compiler-${{env.FIRSTC_VERSION}}-Darwin-arm64.tar.gz"
+          curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=3
+          firstc --version
+          fir --version || true
+
+      - name: Install firstc (Linux x86_64)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          URL="https://github.com/akkeshavan/first/releases/download/v${{env.FIRSTC_VERSION}}/first-compiler-${{env.FIRSTC_VERSION}}-Linux-x86_64.tar.gz"
+          curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=1
+          firstc --version
+          fir --version || true
+
+      - name: Build .fpkg
+        run: |
+          cd first-base64
+          fir publish --platform "${{ matrix.platform }}"
+
+      - name: Collect .fpkg
+        run: |
+          cp first-base64/*.fpkg .
+          ls -lh *.fpkg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fpkg-${{ matrix.platform }}
+          path: "*.fpkg"
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#*-v}"
+          echo "VER=${VER}" >> "$GITHUB_ENV"
+
+      - name: Download all .fpkg artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fpkg-*
+          merge-multiple: true
+
+      - name: List bundles
+        run: ls -lh *.fpkg
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "first-base64 v${{ env.VER }}"
+          tag_name: ${{ github.ref_name }}
+          body: |
+            ## first-base64 v${{ env.VER }}
+
+            Pre-built `.fpkg` bundles.
+
+            | Platform | File |
+            |----------|------|
+            | macOS arm64 | `first-base64-${{ env.VER }}-darwin-arm64.fpkg` |
+            | Linux x86_64 | `first-base64-${{ env.VER }}-linux-x86_64.fpkg` |
+
+            ```
+            fir install first-base64
+            ```
+          files: "*.fpkg"
+          draft: false
+          prerelease: false
