@@ -76,8 +76,10 @@ jobs:
           ARCHIVE="${{ matrix.firstc_archive }}"
           URL="https://github.com/akkeshavan/first/releases/download/v${FIRSTC_VERSION}/first-compiler-${FIRSTC_VERSION}-${ARCHIVE}.tar.gz"
           echo "Downloading ${URL}"
-          # Darwin tarball has usr/local/... inside; extract to / not /usr/local
-          curl -fsSL "${URL}" | sudo tar -xz -C / --strip-components=1
+          # Darwin tarball: <name>/usr/local/bin/firstc
+          # strip 3 components (<name>, usr, local) → extract into /usr/local
+          # (can't use -C / because /usr is read-only on macOS SIP)
+          curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=3
           firstc --version
           fir --version || true
 
