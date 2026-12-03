@@ -7,8 +7,7 @@ Supports `--long-flag`, `-s` (short aliases), `--option value`, positional argum
 ## Install
 
 ```bash
-fir add first-cli
-fir install
+fir install first-cli
 ```
 
 ## Usage

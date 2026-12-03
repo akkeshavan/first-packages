@@ -7,8 +7,7 @@ Write properties that should hold for all inputs; first-check runs them hundreds
 ## Install
 
 ```bash
-fir add first-check   # also installs first-rand
-fir install
+fir install first-check
 ```
 
 ## Usage

@@ -7,8 +7,7 @@ Keys must implement `Ord` — built-in types `Int`, `Float`, and `String` all qu
 ## Install
 
 ```bash
-fir add first-collections
-fir install
+fir install first-collections
 ```
 
 ## Map usage

@@ -7,8 +7,7 @@ Pure-First NFA engine — no FFI required. Supports most common regex syntax.
 ## Install
 
 ```bash
-fir add first-regex
-fir install
+fir install first-regex
 ```
 
 ## Usage

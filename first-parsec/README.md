@@ -7,8 +7,7 @@ Parsers are values that thread a string position, composable via combinators. No
 ## Install
 
 ```bash
-fir add first-parsec
-fir install
+fir install first-parsec
 ```
 
 ## Usage
