@@ -43,11 +43,6 @@ jobs:
             firstc_archive: Darwin-arm64      # CPack uses capital D
             install_sqlite: brew install sqlite3
 
-          # macOS x86_64 — Intel runner (Rosetta apps run here too)
-          - os: macos-13
-            platform: darwin-x86_64
-            firstc_archive: Darwin-x86_64
-            install_sqlite: brew install sqlite3
 
           # Linux x86_64 — standard ubuntu runner
           - os: ubuntu-22.04
@@ -142,7 +137,6 @@ jobs:
             | Platform | File |
             |----------|------|
             | macOS arm64 (M-series) | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-darwin-arm64.fpkg` |
-            | macOS x86_64 (Intel)   | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-darwin-x86_64.fpkg` |
             | Linux x86_64           | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-linux-x86_64.fpkg` |
 
             ### Install
