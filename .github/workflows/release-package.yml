@@ -97,16 +97,11 @@ jobs:
         run: |
           PKG="${{ needs.parse-tag.outputs.pkg }}"
           cd "${PKG}"
-          python3 -c "
-import json, subprocess, sys
-with open('fir.json') as f:
-    m = json.load(f)
-for dep in m.get('dependencies', {}).keys():
-    print('Installing dep:', dep)
-    r = subprocess.run(['fir', 'install', dep])
-    if r.returncode != 0:
-        sys.exit(r.returncode)
-"
+          python3 -c "import json,sys; [print(k) for k in json.load(open('fir.json')).get('dependencies',{}).keys()]" \
+            | while IFS= read -r dep; do
+                echo "Installing dep: $dep"
+                fir install "$dep" || exit 1
+              done
 
       # ── Build .fpkg ───────────────────────────────────────────────────────
       - name: Build .fpkg
