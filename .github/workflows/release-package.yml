@@ -41,14 +41,11 @@ jobs:
           - os: macos-latest
             platform: darwin-arm64
             firstc_archive: Darwin-arm64      # CPack uses capital D
-            install_sqlite: brew install sqlite3
-
 
           # Linux x86_64 — standard ubuntu runner
           - os: ubuntu-22.04
             platform: linux-x86_64
             firstc_archive: Linux-x86_64
-            install_sqlite: sudo apt-get install -y libsqlite3-dev
 
 
     runs-on: ${{ matrix.os }}
@@ -67,7 +64,7 @@ jobs:
 
       - name: Install system dependencies (macOS)
         if: startsWith(matrix.os, 'macos')
-        run: ${{ matrix.install_sqlite }}
+        run: brew install llvm antlr4-cpp-runtime bdw-gc z3 sqlite3
 
       # ── Install firstc + fir (macOS) ──────────────────────────────────────
       - name: Install firstc (macOS)
@@ -93,17 +90,6 @@ jobs:
           curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=1
           firstc --version
           fir --version || true
-
-      # ── Install inter-package dependencies ───────────────────────────────
-      - name: Install package dependencies
-        run: |
-          PKG="${{ needs.parse-tag.outputs.pkg }}"
-          cd "${PKG}"
-          python3 -c "import json,sys; [print(k) for k in json.load(open('fir.json')).get('dependencies',{}).keys()]" \
-            | while IFS= read -r dep; do
-                echo "Installing dep: $dep"
-                fir install "$dep" || exit 1
-              done
 
       # ── Build .fpkg ───────────────────────────────────────────────────────
       - name: Build .fpkg
