@@ -22,22 +22,22 @@ function levelTag(lvl: Level) -> String {
     };
 }
 
-export function logAt(lvl: Level, minLvl: Level, msg: String) -> Unit {
+export interaction logAt(lvl: Level, minLvl: Level, msg: String) -> Unit {
     if (levelValue(lvl) >= levelValue(minLvl)) {
         println(levelTag(lvl) + " " + msg);
-    };
+    } else {};
 }
 
-export function debug(msg: String) -> Unit { println("[DEBUG] " + msg); }
-export function info(msg: String)  -> Unit { println("[INFO]  " + msg); }
-export function warn(msg: String)  -> Unit { println("[WARN]  " + msg); }
-export function logError(msg: String) -> Unit { println("[ERROR] " + msg); }
+export interaction debug(msg: String) -> Unit { println("[DEBUG] " + msg); }
+export interaction info(msg: String)  -> Unit { println("[INFO]  " + msg); }
+export interaction warn(msg: String)  -> Unit { println("[WARN]  " + msg); }
+export interaction logError(msg: String) -> Unit { println("[ERROR] " + msg); }
 
-export function logField(msg: String, key: String, value: String) -> Unit {
+export interaction logField(msg: String, key: String, value: String) -> Unit {
     println("[INFO]  " + msg + " " + key + "=" + value);
 }
 
-export function logFields(msg: String, pairs: Array<String>) -> Unit {
+export interaction logFields(msg: String, pairs: Array<String>) -> Unit {
     let fields = strJoin(pairs, " ");
     println("[INFO]  " + msg + " " + fields);
 }

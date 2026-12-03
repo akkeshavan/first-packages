@@ -95,5 +95,6 @@ function doParse(argv: Array<String>, i: Int, ks: Array<String>, vs: Array<Strin
 }
 
 export function argParse(argv: Array<String>) -> ArgResult {
-    return doParse(argv, 0, [], [], []);
+    let empty = strSplit("", "");
+    return doParse(argv, 0, empty, empty, empty);
 }
