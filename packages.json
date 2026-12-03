@@ -1,6 +1,6 @@
 {
   "_comment": "First language package index — https://home.first-pl.in",
-  "_updated": "2026-12-02",
+  "_updated": "2026-12-03",
   "packages": {
     "first-check": {
       "version": "0.1.0",
@@ -46,7 +46,7 @@
       "repo": "akkeshavan/first-packages",
       "subdir": "first-rand",
       "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-rand",
-      "main": "first-rand/src/rand.first",
+      "main": "first-rand/src/Rand.first",
       "dependencies": {}
     },
     "first-regex": {
