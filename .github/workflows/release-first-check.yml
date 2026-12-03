@@ -6,7 +6,7 @@ on:
       - 'first-check-v[0-9]*'
 
 env:
-  FIRSTC_VERSION: "0.5.5"
+  FIRSTC_VERSION: "0.5.6"
 
 jobs:
   build:
