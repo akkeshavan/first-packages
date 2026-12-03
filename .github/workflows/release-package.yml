@@ -76,7 +76,8 @@ jobs:
           ARCHIVE="${{ matrix.firstc_archive }}"
           URL="https://github.com/akkeshavan/first/releases/download/v${FIRSTC_VERSION}/first-compiler-${FIRSTC_VERSION}-${ARCHIVE}.tar.gz"
           echo "Downloading ${URL}"
-          curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=1
+          # Darwin tarball has usr/local/... inside; extract to / not /usr/local
+          curl -fsSL "${URL}" | sudo tar -xz -C / --strip-components=1
           firstc --version
           fir --version || true
 
@@ -90,6 +91,22 @@ jobs:
           curl -fsSL "${URL}" | sudo tar -xz -C /usr/local --strip-components=1
           firstc --version
           fir --version || true
+
+      # ── Install inter-package dependencies ───────────────────────────────
+      - name: Install package dependencies
+        run: |
+          PKG="${{ needs.parse-tag.outputs.pkg }}"
+          cd "${PKG}"
+          python3 -c "
+import json, subprocess, sys
+with open('fir.json') as f:
+    m = json.load(f)
+for dep in m.get('dependencies', {}).keys():
+    print('Installing dep:', dep)
+    r = subprocess.run(['fir', 'install', dep])
+    if r.returncode != 0:
+        sys.exit(r.returncode)
+"
 
       # ── Build .fpkg ───────────────────────────────────────────────────────
       - name: Build .fpkg
