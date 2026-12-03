@@ -38,7 +38,7 @@ jobs:
       matrix:
         include:
           # macOS arm64 — real M-series hardware, fastest for arm64
-          - os: macos-14
+          - os: macos-latest
             platform: darwin-arm64
             firstc_archive: Darwin-arm64      # CPack uses capital D
             install_sqlite: brew install sqlite3
@@ -55,12 +55,6 @@ jobs:
             firstc_archive: Linux-x86_64
             install_sqlite: sudo apt-get install -y libsqlite3-dev
 
-          # Linux arm64 — ubuntu runner with Docker + QEMU arm64 image
-          # We build inside a Docker container to get a real arm64 toolchain.
-          - os: ubuntu-22.04
-            platform: linux-arm64
-            firstc_archive: Linux-aarch64    # CPack uses aarch64 on Linux
-            install_sqlite: ""   # handled inside Docker
 
     runs-on: ${{ matrix.os }}
     name: Build ${{ matrix.platform }}
@@ -68,9 +62,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # ── Install system deps (macOS + Linux native) ────────────────────────
+      # ── Install system deps ───────────────────────────────────────────────
       - name: Install system dependencies
-        if: matrix.platform != 'linux-arm64'
         run: ${{ matrix.install_sqlite }}
 
       # ── Install firstc + fir (macOS) ──────────────────────────────────────
@@ -95,44 +88,12 @@ jobs:
           firstc --version
           fir --version || true
 
-      # ── Build .fpkg (macOS + Linux native) ────────────────────────────────
+      # ── Build .fpkg ───────────────────────────────────────────────────────
       - name: Build .fpkg
-        if: matrix.platform != 'linux-arm64'
         run: |
           PKG="${{ needs.parse-tag.outputs.pkg }}"
           cd "${PKG}"
           fir publish --platform "${{ matrix.platform }}"
-
-      # ── Build .fpkg (Linux arm64 via Docker) ──────────────────────────────
-      - name: Set up QEMU
-        if: matrix.platform == 'linux-arm64'
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-
-      - name: Build .fpkg in arm64 Docker container
-        if: matrix.platform == 'linux-arm64'
-        run: |
-          PKG="${{ needs.parse-tag.outputs.pkg }}"
-          VER="${{ needs.parse-tag.outputs.ver }}"
-          docker run --rm --platform linux/arm64 \
-            -v "$PWD/${PKG}:/pkg" \
-            ubuntu:22.04 bash -c "
-              set -e
-              apt-get update -q
-              apt-get install -y -q curl xz-utils build-essential libsqlite3-dev
-
-              # Install firstc (CPack names Linux arm64 as Linux-aarch64)
-              URL='https://github.com/akkeshavan/first/releases/download/v${FIRSTC_VERSION}/first-compiler-${FIRSTC_VERSION}-Linux-aarch64.tar.gz'
-              echo \"Downloading \${URL}\"
-              curl -fsSL \"\${URL}\" | tar -xz -C /usr/local --strip-components=1
-
-              cd /pkg
-              fir publish --platform linux-arm64
-            "
-          # Copy .fpkg out of bind-mounted dir
-          cp "${PKG}/first-${PKG#first-}-${VER}-linux-arm64.fpkg" . 2>/dev/null || \
-          find "${PKG}" -name '*.fpkg' -exec cp {} . \;
 
       # ── Collect artifact ──────────────────────────────────────────────────
       - name: Collect .fpkg
@@ -183,7 +144,6 @@ jobs:
             | macOS arm64 (M-series) | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-darwin-arm64.fpkg` |
             | macOS x86_64 (Intel)   | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-darwin-x86_64.fpkg` |
             | Linux x86_64           | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-linux-x86_64.fpkg` |
-            | Linux arm64            | `${{ needs.parse-tag.outputs.pkg }}-${{ needs.parse-tag.outputs.ver }}-linux-arm64.fpkg` |
 
             ### Install
 
