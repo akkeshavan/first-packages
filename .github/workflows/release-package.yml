@@ -10,7 +10,7 @@ on:
 env:
   # First compiler version to use for building packages.
   # Update this when a new firstc release is cut.
-  FIRSTC_VERSION: "0.5.3"
+  FIRSTC_VERSION: "0.5.4"
 
 jobs:
   # ── Parse tag ──────────────────────────────────────────────────────────────
