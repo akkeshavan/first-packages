@@ -96,46 +96,46 @@ export function serdeIsObj(v: SerdeValue) -> Bool {
 export function fromSerdeBool(v: SerdeValue) -> Result<Bool, String> {
     return match v {
         SBool(b) => Ok(b),
-        _ => Err("expected bool")
+        _ => Err("expected bool, got " + serdeTypeName(v))
     };
 }
 
 // Accepts both SInt and SFloat; truncates SFloat to nearest integer.
 export function fromSerdeInt(v: SerdeValue) -> Result<Int, String> {
     return match v {
-        SInt(n)  => Ok(n),
+        SInt(n)   => Ok(n),
         SFloat(f) => Ok(floatToInt(f)),
-        _ => Err("expected number")
+        _ => Err("expected number, got " + serdeTypeName(v))
     };
 }
 
-// Accepts both SFloat and SInt.
+// Accepts both SFloat and SInt; widens SInt to Float.
 export function fromSerdeFloat(v: SerdeValue) -> Result<Float, String> {
     return match v {
         SFloat(f) => Ok(f),
         SInt(n)   => Ok(intToFloat(n)),
-        _ => Err("expected number")
+        _ => Err("expected number, got " + serdeTypeName(v))
     };
 }
 
 export function fromSerdeStr(v: SerdeValue) -> Result<String, String> {
     return match v {
         SStr(s) => Ok(s),
-        _ => Err("expected string")
+        _ => Err("expected string, got " + serdeTypeName(v))
     };
 }
 
 export function fromSerdeArr(v: SerdeValue) -> Result<Array<SerdeValue>, String> {
     return match v {
         SArr(items) => Ok(items),
-        _ => Err("expected array")
+        _ => Err("expected array, got " + serdeTypeName(v))
     };
 }
 
 export function fromSerdeObj(v: SerdeValue) -> Result<Array<{ key: String, value: SerdeValue }>, String> {
     return match v {
         SObj(fields) => Ok(fields),
-        _ => Err("expected object")
+        _ => Err("expected object, got " + serdeTypeName(v))
     };
 }
 
@@ -264,6 +264,88 @@ function jsonHandleToSerde(h: JsonHandle) -> SerdeValue {
         SObj(fields)
     }
     else { SNull };
+}
+
+// ── Decoder combinators ───────────────────────────────────────────────────────
+//
+// A decoder is any named function of type:
+//   function(SerdeValue) -> Result<T, String>
+//
+// The combinators below compose decoders without closures (closures have known
+// capture limitations in the current compiler — use named functions instead).
+//
+// Typical usage:
+//   let nameR = decodeField(v, "name", fromSerdeStr);
+//   let ageR  = decodeField(v, "age",  fromSerdeInt);
+//   let r0R   = decodeIndex(v, 0,      fromSerdeInt);
+//   let nameU = decodeMap(nameR, strToUpper);    // transform on success
+
+// Return a human-readable tag name for the variant of a SerdeValue.
+// Useful for building descriptive error messages.
+export function serdeTypeName(v: SerdeValue) -> String {
+    return match v {
+        SNull    => "null",
+        SBool(_) => "bool",
+        SInt(_)  => "int",
+        SFloat(_)=> "float",
+        SStr(_)  => "string",
+        SArr(_)  => "array",
+        SObj(_)  => "object"
+    };
+}
+
+// Decode a named field from an object; apply `decoder` to its value.
+// Returns Err if `v` is not an object, the field is missing, or the decoder fails.
+export function decodeField<T>(v: SerdeValue, key: String, decoder: function(SerdeValue) -> Result<T, String>) -> Result<T, String> {
+    return match serdeGetField(v, key) {
+        Ok(fv) => decoder(fv),
+        Err(e) => Err("field '" + key + "': " + e)
+    };
+}
+
+// Decode an array element by index; apply `decoder` to its value.
+// Returns Err if `v` is not an array, index is out of bounds, or the decoder fails.
+export function decodeIndex<T>(v: SerdeValue, i: Int, decoder: function(SerdeValue) -> Result<T, String>) -> Result<T, String> {
+    return match serdeGetIndex(v, i) {
+        Ok(ev) => decoder(ev),
+        Err(e) => Err("index " + intToString(i) + ": " + e)
+    };
+}
+
+// Transform a successful decode result with function f; propagate any error unchanged.
+export function decodeMap<T, U>(r: Result<T, String>, f: function(T) -> U) -> Result<U, String> {
+    return match r {
+        Ok(v)  => Ok(f(v)),
+        Err(e) => Err(e)
+    };
+}
+
+// Chain two decoders sequentially: if `r` is Ok(v), call `next(v)`;
+// if `r` is Err(e), propagate the error without calling `next`.
+export function decodeThen<T, U>(r: Result<T, String>, next: function(T) -> Result<U, String>) -> Result<U, String> {
+    return match r {
+        Ok(v)  => next(v),
+        Err(e) => { let err : Result<U, String> = Err(e); err }
+    };
+}
+
+// ── Typed path accessor ───────────────────────────────────────────────────────
+
+// Navigate nested objects/arrays by a sequence of string keys.
+// serdeAtPath(v, ["user","address","city"]) walks v.user.address.city.
+// Returns Err at the first missing key or non-object step.
+export function serdeAtPath(v: SerdeValue, keys: Array<String>) -> Result<SerdeValue, String> {
+    return serdeAtPathHelper(v, keys, 0);
+}
+
+function serdeAtPathHelper(v: SerdeValue, keys: Array<String>, i: Int) -> Result<SerdeValue, String> {
+    return if (i >= arrayLength(keys)) { Ok(v) }
+    else {
+        match serdeGetField(v, keys[i]) {
+            Ok(child) => serdeAtPathHelper(child, keys, i + 1),
+            Err(e)    => Err("at path[" + intToString(i) + "]='" + keys[i] + "': " + e)
+        }
+    };
 }
 
 // Parse a JSON string into a SerdeValue.

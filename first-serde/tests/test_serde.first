@@ -24,6 +24,11 @@ function colorFromSerde(v: SerdeValue) -> Result<Color, String> {
 
 implementation Serialize<Color> { serialize = colorToSerde; }
 
+// Wrapper functions used as decoder arguments (function names as first-class
+// values only work in implementation blocks; wrap in a named function here).
+function decStr(sv: SerdeValue) -> Result<String, String> { return fromSerdeStr(sv); }
+function decInt(sv: SerdeValue) -> Result<Int, String>    { return fromSerdeInt(sv); }
+
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
 interaction check(cond: Bool, name: String) -> Unit {
@@ -295,6 +300,98 @@ interaction main() -> Unit {
     match fromSerdeObj(serdeArr(emptySerdeArr())) {
         Ok(_) => fail("fromSerdeObj on arr should err"),
         Err(_) => pass()
+    };
+
+    // ── Decoder combinators ───────────────────────────────────────────────────
+
+    let person = serdeObj([
+        serdeField("name",  serdeStr("Bob")),
+        serdeField("age",   serdeInt(30)),
+        serdeField("score", serdeFloat(9.5))
+    ]);
+
+    // decodeField
+    match decodeField(person, "name", decStr) {
+        Ok(s) => check(s == "Bob", "decodeField name"),
+        Err(e) => fail("decodeField name: " + e)
+    };
+    match decodeField(person, "missing", decStr) {
+        Ok(_) => fail("decodeField missing should err"),
+        Err(_) => pass()
+    };
+    // error message mentions field name
+    match decodeField(person, "name", decInt) {
+        Ok(_) => fail("decodeField wrong type should err"),
+        Err(e) => check(strIndexOf(e, "name", 0) >= 0, "decodeField error mentions field")
+    };
+
+    // decodeIndex
+    let nums = serdeArr([serdeInt(10), serdeInt(20), serdeInt(30)]);
+    match decodeIndex(nums, 1, decInt) {
+        Ok(n) => check(n == 20, "decodeIndex 1"),
+        Err(e) => fail("decodeIndex: " + e)
+    };
+    match decodeIndex(nums, 99, decInt) {
+        Ok(_) => fail("decodeIndex oob should err"),
+        Err(_) => pass()
+    };
+
+    // decodeMap
+    match decodeField(person, "age", decInt) {
+        Ok(age) => {
+            let doubled = decodeMap(Ok(age), function(n: Int) -> Int { return n * 2; });
+            match doubled { Ok(n) => check(n == 60, "decodeMap age*2"), Err(e) => fail(e) };
+        },
+        Err(e) => fail("decodeMap setup: " + e)
+    };
+    // decodeMap on Err propagates error
+    let errR : Result<Int, String> = Err("bad");
+    match decodeMap(errR, function(n: Int) -> Int { return n + 1; }) {
+        Ok(_) => fail("decodeMap on Err should propagate"),
+        Err(e) => check(e == "bad", "decodeMap Err passthrough")
+    };
+
+    // decodeThen
+    match decodeField(person, "age", decInt) {
+        Ok(age) => {
+            let r = decodeThen(Ok(age), function(n: Int) -> Result<String, String> {
+                return if (n >= 18) { Ok("adult") } else { Err("minor") };
+            });
+            match r { Ok(s) => check(s == "adult", "decodeThen adult"), Err(e) => fail(e) };
+        },
+        Err(e) => fail("decodeThen setup: " + e)
+    };
+
+    // serdeAtPath
+    let nested2 = serdeObj([
+        serdeField("a", serdeObj([
+            serdeField("b", serdeStr("deep"))
+        ]))
+    ]);
+    let pathKeys : Array<String> = ["a", "b"];
+    match serdeAtPath(nested2, pathKeys) {
+        Ok(pv) => match fromSerdeStr(pv) { Ok(s) => check(s == "deep", "serdeAtPath a.b"), Err(e) => fail(e) },
+        Err(e) => fail("serdeAtPath: " + e)
+    };
+    let badKeys : Array<String> = ["a", "x"];
+    match serdeAtPath(nested2, badKeys) {
+        Ok(_) => fail("serdeAtPath missing should err"),
+        Err(_) => pass()
+    };
+
+    // serdeTypeName
+    check(serdeTypeName(serdeNull())     == "null",   "typeName null");
+    check(serdeTypeName(serdeBool(true)) == "bool",   "typeName bool");
+    check(serdeTypeName(serdeInt(1))     == "int",    "typeName int");
+    check(serdeTypeName(serdeFloat(1.0)) == "float",  "typeName float");
+    check(serdeTypeName(serdeStr(""))    == "string", "typeName string");
+    check(serdeTypeName(serdeArr(emptySerdeArr()))    == "array",  "typeName array");
+    check(serdeTypeName(serdeObj(emptySerdeFields())) == "object", "typeName object");
+
+    // Error messages include the actual type found
+    match fromSerdeInt(serdeStr("oops")) {
+        Ok(_) => fail("fromSerdeInt on str should err"),
+        Err(e) => check(strIndexOf(e, "string", 0) >= 0, "fromSerdeInt error mentions type")
     };
 
     println("serde: all passed");
