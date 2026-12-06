@@ -1,6 +1,6 @@
 {
   "_comment": "First language package index — https://home.first-pl.in",
-  "_updated": "2026-12-03",
+  "_updated": "2026-12-06",
   "packages": {
     "first-check": {
       "version": "0.1.0",
@@ -103,6 +103,23 @@
       "subdir": "first-log",
       "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-log",
       "main": "first-log/src/log.first",
+      "dependencies": {}
+    },
+    "first-mathlib": {
+      "version": "0.1.0",
+      "description": "Community mathematics library — 21 modules covering arithmetic, algebra, analysis, topology, and more",
+      "repo": "akkeshavan/first-mathlib",
+      "docs": "https://github.com/akkeshavan/first-mathlib",
+      "main": "Mathlib.first",
+      "dependencies": {}
+    },
+    "first-serde": {
+      "version": "0.1.0",
+      "description": "Serialization/deserialization with JSON format support for First",
+      "repo": "akkeshavan/first-packages",
+      "subdir": "first-serde",
+      "docs": "https://github.com/akkeshavan/first-packages/tree/main/first-serde",
+      "main": "first-serde/src/serde.first",
       "dependencies": {}
     },
     "first-sqlite": {

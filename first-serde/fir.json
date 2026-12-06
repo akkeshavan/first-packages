@@ -1,0 +1,11 @@
+{
+  "name": "first-serde",
+  "version": "0.1.0",
+  "description": "Serialization/deserialization with JSON format support for First",
+  "author": "akkeshavan",
+  "license": "MIT",
+  "repo": "akkeshavan/first-serde",
+  "docs": "https://github.com/akkeshavan/first-serde#readme",
+  "main": "src/serde.first",
+  "dependencies": {}
+}

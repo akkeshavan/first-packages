@@ -1,0 +1,275 @@
+// first-serde: serialization/deserialization library.
+//
+// Provides SerdeValue, an intermediate representation that maps cleanly to
+// JSON (and future formats). Users convert their types to SerdeValue, then
+// call serdeToJson / serdeFromJson to encode or decode.
+//
+// Usage pattern:
+//   import * "Serde";
+//
+//   // Serialize a user record
+//   let v = serdeObj([
+//       serdeField("id",   serdeInt(42)),
+//       serdeField("name", serdeStr("Alice")),
+//       serdeField("score", serdeFloat(9.5))
+//   ]);
+//   println(serdeToJson(v));
+//
+//   // Parse JSON back to SerdeValue
+//   match serdeFromJson(json) {
+//       Ok(v) => {
+//           match serdeGetField(v, "id") {
+//               Ok(w) => match fromSerdeInt(w) { Ok(n) => ..., Err(e) => ... },
+//               Err(e) => ...
+//           }
+//       },
+//       Err(e) => ...
+//   };
+module Serde;
+import * "Prelude";
+import * "Json";
+
+// ── Type ──────────────────────────────────────────────────────────────────────
+
+// Intermediate representation. SInt and SFloat are both serialized as JSON
+// numbers; SFloat is what JSON parsing produces for all numeric tokens.
+export type SerdeValue =
+    SNull
+  | SBool(Bool)
+  | SInt(Int)
+  | SFloat(Float)
+  | SStr(String)
+  | SArr(Array<SerdeValue>)
+  | SObj(Array<{ key: String, value: SerdeValue }>);
+
+// ── Constructors ──────────────────────────────────────────────────────────────
+
+export function serdeNull() -> SerdeValue { return SNull; }
+export function serdeBool(b: Bool) -> SerdeValue { return SBool(b); }
+export function serdeInt(n: Int) -> SerdeValue { return SInt(n); }
+export function serdeFloat(f: Float) -> SerdeValue { return SFloat(f); }
+export function serdeStr(s: String) -> SerdeValue { return SStr(s); }
+export function serdeArr(items: Array<SerdeValue>) -> SerdeValue { return SArr(items); }
+export function serdeObj(fields: Array<{ key: String, value: SerdeValue }>) -> SerdeValue { return SObj(fields); }
+
+// Build a key/value pair for use inside serdeObj.
+export function serdeField(key: String, val: SerdeValue) -> { key: String, value: SerdeValue } {
+    return { key: key, value: val };
+}
+
+// ── Type predicates ───────────────────────────────────────────────────────────
+
+export function serdeIsNull(v: SerdeValue) -> Bool {
+    return match v { SNull => true, _ => false };
+}
+export function serdeIsBool(v: SerdeValue) -> Bool {
+    return match v { SBool(_) => true, _ => false };
+}
+export function serdeIsInt(v: SerdeValue) -> Bool {
+    return match v { SInt(_) => true, _ => false };
+}
+export function serdeIsFloat(v: SerdeValue) -> Bool {
+    return match v { SFloat(_) => true, _ => false };
+}
+export function serdeIsNum(v: SerdeValue) -> Bool {
+    return match v { SInt(_) => true, SFloat(_) => true, _ => false };
+}
+export function serdeIsStr(v: SerdeValue) -> Bool {
+    return match v { SStr(_) => true, _ => false };
+}
+export function serdeIsArr(v: SerdeValue) -> Bool {
+    return match v { SArr(_) => true, _ => false };
+}
+export function serdeIsObj(v: SerdeValue) -> Bool {
+    return match v { SObj(_) => true, _ => false };
+}
+
+// ── Accessors ─────────────────────────────────────────────────────────────────
+
+export function fromSerdeBool(v: SerdeValue) -> Result<Bool, String> {
+    return match v {
+        SBool(b) => Ok(b),
+        _ => Err("expected bool")
+    };
+}
+
+// Accepts both SInt and SFloat; truncates SFloat to nearest integer.
+export function fromSerdeInt(v: SerdeValue) -> Result<Int, String> {
+    return match v {
+        SInt(n)  => Ok(n),
+        SFloat(f) => Ok(floatToInt(f)),
+        _ => Err("expected number")
+    };
+}
+
+// Accepts both SFloat and SInt.
+export function fromSerdeFloat(v: SerdeValue) -> Result<Float, String> {
+    return match v {
+        SFloat(f) => Ok(f),
+        SInt(n)   => Ok(intToFloat(n)),
+        _ => Err("expected number")
+    };
+}
+
+export function fromSerdeStr(v: SerdeValue) -> Result<String, String> {
+    return match v {
+        SStr(s) => Ok(s),
+        _ => Err("expected string")
+    };
+}
+
+export function fromSerdeArr(v: SerdeValue) -> Result<Array<SerdeValue>, String> {
+    return match v {
+        SArr(items) => Ok(items),
+        _ => Err("expected array")
+    };
+}
+
+export function fromSerdeObj(v: SerdeValue) -> Result<Array<{ key: String, value: SerdeValue }>, String> {
+    return match v {
+        SObj(fields) => Ok(fields),
+        _ => Err("expected object")
+    };
+}
+
+// Get a named field from an SObj. Returns Err if not an object or key is absent.
+export function serdeGetField(obj: SerdeValue, key: String) -> Result<SerdeValue, String> {
+    return match obj {
+        SObj(fields) => {
+            let init : Option<SerdeValue> = none();
+            let found = reduce(fields, init, function(acc: Option<SerdeValue>, cur: { key: String, value: SerdeValue }) -> Option<SerdeValue> {
+                match acc {
+                    Some(v) => Some(v),
+                    None => if (cur.key == key) { Some(cur.value) } else { none() }
+                }
+            });
+            match found {
+                Some(v) => Ok(v),
+                None => Err("key not found: " + key)
+            }
+        },
+        _ => Err("not an object")
+    };
+}
+
+function serdeArrAt(items: Array<SerdeValue>, i: Int) -> Option<SerdeValue> {
+    return if (i < 0 || i >= arrayLength(items)) { none() }
+    else { Some(items[i]) };
+}
+
+// Get an array element by index from an SArr. Returns Err if not an array or out of bounds.
+export function serdeGetIndex(arr: SerdeValue, i: Int) -> Result<SerdeValue, String> {
+    return match arr {
+        SArr(items) => match serdeArrAt(items, i) {
+            Some(v) => Ok(v),
+            None    => Err("index out of bounds: " + intToString(i))
+        },
+        _ => Err("not an array")
+    };
+}
+
+// ── JSON serialization ────────────────────────────────────────────────────────
+
+// Walk backward from index i, return index of last non-'0' char (48 = ASCII '0').
+function lastNonZero(s: String, i: Int) -> Int {
+    return if (i < 0) { -1 }
+    else if (strCharAt(s, i) != 48) { i }
+    else { lastNonZero(s, i - 1) };
+}
+
+// Strip trailing zeros (and the decimal point if nothing remains after it).
+// "1.500000" → "1.5",  "3.000000" → "3",  "42" → "42"
+function stripTrailingZeros(s: String) -> String {
+    let dotIdx = strIndexOf(s, ".", 0);
+    return if (dotIdx < 0) { s }
+    else {
+        let last = lastNonZero(s, strLength(s) - 1);
+        if (last <= dotIdx) { strSlice(s, 0, dotIdx) }
+        else { strSlice(s, 0, last + 1) }
+    };
+}
+
+function numToJsonStr(f: Float) -> String {
+    return stripTrailingZeros(floatToString(f));
+}
+
+// Encode a SerdeValue to a compact JSON string.
+export function serdeToJson(v: SerdeValue) -> String {
+    return match v {
+        SNull     => "null",
+        SBool(b)  => if (b) { "true" } else { "false" },
+        SInt(n)   => intToString(n),
+        SFloat(f) => numToJsonStr(f),
+        SStr(s)   => "\"" + jsonBuiltinEscape(s) + "\"",
+        SArr(items) => {
+            let body = reduce(items, "", function(acc: String, cur: SerdeValue) -> String {
+                let s = serdeToJson(cur);
+                return if (strLength(acc) == 0) { s } else { acc + "," + s };
+            });
+            "[" + body + "]"
+        },
+        SObj(fields) => {
+            let body = reduce(fields, "", function(acc: String, cur: { key: String, value: SerdeValue }) -> String {
+                let k = "\"" + jsonBuiltinEscape(cur.key) + "\"";
+                let fv = serdeToJson(cur.value);
+                let pair = k + ":" + fv;
+                return if (strLength(acc) == 0) { pair } else { acc + "," + pair };
+            });
+            "{" + body + "}"
+        }
+    };
+}
+
+// ── JSON deserialization ──────────────────────────────────────────────────────
+
+function emptySerdeArr() -> Array<SerdeValue> {
+    return arrayTake([SNull], 0);
+}
+
+function emptySerdeFields() -> Array<{ key: String, value: SerdeValue }> {
+    return arrayTake([{ key: "", value: SNull }], 0);
+}
+
+function jsonHandleToSerde(h: JsonHandle) -> SerdeValue {
+    return if (isBool(h)) { SBool(getBool(h)) }
+    else if (isNum(h)) { SFloat(getNum(h)) }
+    else if (isStr(h)) { SStr(getStr(h)) }
+    else if (isArray(h)) {
+        let handles = getArray(h);
+        let items = reduce(handles, emptySerdeArr(), function(acc: Array<SerdeValue>, cur: JsonHandle) -> Array<SerdeValue> {
+            match insertAt(acc, jsonHandleToSerde(cur), arrayLength(acc)) {
+                Some(a) => a,
+                None    => acc
+            }
+        });
+        SArr(items)
+    }
+    else if (isObject(h)) {
+        let keys = getKeys(h);
+        let fields = reduce(keys, emptySerdeFields(), function(acc: Array<{ key: String, value: SerdeValue }>, k: String) -> Array<{ key: String, value: SerdeValue }> {
+            let fv = jsonHandleToSerde(getField(h, k));
+            let pair : { key: String, value: SerdeValue } = { key: k, value: fv };
+            match insertAt(acc, pair, arrayLength(acc)) {
+                Some(a) => a,
+                None    => acc
+            }
+        });
+        SObj(fields)
+    }
+    else { SNull };
+}
+
+// Parse a JSON string into a SerdeValue.
+// Returns Err on invalid JSON. JSON null parses to Ok(SNull).
+// JSON numbers always parse to SFloat; use fromSerdeInt to convert to Int.
+export function serdeFromJson(s: String) -> Result<SerdeValue, String> {
+    let trimmed = strTrim(s);
+    let h = parseJson(trimmed);
+    return if (isObject(h) || isArray(h) || isStr(h) || isNum(h) || isBool(h)) {
+        Ok(jsonHandleToSerde(h))
+    } else if (trimmed == "null") {
+        Ok(SNull)
+    } else {
+        Err("JSON parse error")
+    };
+}

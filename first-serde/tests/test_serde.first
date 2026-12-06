@@ -1,0 +1,187 @@
+import * "Prelude";
+import * "OS";
+import * "serde";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+
+    // ── Primitive constructors ────────────────────────────────────────────────
+
+    check(serdeIsNull(serdeNull()), "serdeNull");
+    check(serdeIsBool(serdeBool(true)), "serdeBool");
+    check(serdeIsInt(serdeInt(42)), "serdeInt");
+    check(serdeIsFloat(serdeFloat(3.14)), "serdeFloat");
+    check(serdeIsStr(serdeStr("hi")), "serdeStr");
+    check(serdeIsNum(serdeInt(1)), "serdeIsNum int");
+    check(serdeIsNum(serdeFloat(1.0)), "serdeIsNum float");
+
+    // ── Accessors ─────────────────────────────────────────────────────────────
+
+    match fromSerdeBool(serdeBool(false)) {
+        Ok(b)  => check(!b, "fromSerdeBool false"),
+        Err(e) => fail("fromSerdeBool: " + e)
+    };
+    match fromSerdeInt(serdeInt(7)) {
+        Ok(n)  => check(n == 7, "fromSerdeInt"),
+        Err(e) => fail("fromSerdeInt: " + e)
+    };
+    match fromSerdeFloat(serdeFloat(2.5)) {
+        Ok(f)  => check(f == 2.5, "fromSerdeFloat"),
+        Err(e) => fail("fromSerdeFloat: " + e)
+    };
+    // fromSerdeInt accepts SFloat (truncates)
+    match fromSerdeInt(serdeFloat(5.0)) {
+        Ok(n)  => check(n == 5, "fromSerdeInt from float"),
+        Err(e) => fail("fromSerdeInt from float: " + e)
+    };
+    // fromSerdeFloat accepts SInt
+    match fromSerdeFloat(serdeInt(3)) {
+        Ok(f)  => check(f == 3.0, "fromSerdeFloat from int"),
+        Err(e) => fail("fromSerdeFloat from int: " + e)
+    };
+    match fromSerdeStr(serdeStr("hello")) {
+        Ok(s)  => check(s == "hello", "fromSerdeStr"),
+        Err(e) => fail("fromSerdeStr: " + e)
+    };
+    // Type mismatch returns Err
+    match fromSerdeBool(serdeInt(1)) {
+        Ok(_)  => fail("fromSerdeBool should err on int"),
+        Err(_) => pass()
+    };
+
+    // ── Arrays ────────────────────────────────────────────────────────────────
+
+    let arr = serdeArr([serdeInt(1), serdeInt(2), serdeInt(3)]);
+    check(serdeIsArr(arr), "serdeIsArr");
+    match serdeGetIndex(arr, 1) {
+        Ok(v)  => match fromSerdeInt(v) { Ok(n) => check(n == 2, "arr[1]==2"), Err(e) => fail(e) },
+        Err(e) => fail("arr index: " + e)
+    };
+    match serdeGetIndex(arr, 10) {
+        Ok(_)  => fail("out of bounds should err"),
+        Err(_) => pass()
+    };
+
+    // ── Objects ───────────────────────────────────────────────────────────────
+
+    let obj = serdeObj([
+        serdeField("id",    serdeInt(99)),
+        serdeField("name",  serdeStr("Alice")),
+        serdeField("score", serdeFloat(8.5)),
+        serdeField("active", serdeBool(true))
+    ]);
+    check(serdeIsObj(obj), "serdeIsObj");
+    match serdeGetField(obj, "id") {
+        Ok(v)  => match fromSerdeInt(v) { Ok(n) => check(n == 99, "obj.id==99"), Err(e) => fail(e) },
+        Err(e) => fail("obj.id: " + e)
+    };
+    match serdeGetField(obj, "name") {
+        Ok(v)  => match fromSerdeStr(v) { Ok(s) => check(s == "Alice", "obj.name"), Err(e) => fail(e) },
+        Err(e) => fail("obj.name: " + e)
+    };
+    match serdeGetField(obj, "missing") {
+        Ok(_)  => fail("missing key should err"),
+        Err(_) => pass()
+    };
+    // serdeGetField on non-object
+    match serdeGetField(serdeInt(1), "x") {
+        Ok(_)  => fail("field on int should err"),
+        Err(_) => pass()
+    };
+
+    // ── JSON serialization ────────────────────────────────────────────────────
+
+    check(serdeToJson(serdeNull())     == "null",   "toJson null");
+    check(serdeToJson(serdeBool(true)) == "true",   "toJson true");
+    check(serdeToJson(serdeBool(false))== "false",  "toJson false");
+    check(serdeToJson(serdeInt(42))    == "42",     "toJson int");
+    check(serdeToJson(serdeFloat(1.5)) == "1.5",    "toJson float");
+    // Whole-number floats serialize without decimal point
+    check(serdeToJson(serdeFloat(3.0)) == "3",      "toJson whole float");
+    check(serdeToJson(serdeStr("hi"))  == "\"hi\"", "toJson str");
+
+    let arrJson = serdeToJson(serdeArr([serdeInt(1), serdeInt(2)]));
+    check(arrJson == "[1,2]", "toJson array");
+
+    let objJson = serdeToJson(serdeObj([serdeField("a", serdeInt(1))]));
+    check(objJson == "{\"a\":1}", "toJson object");
+
+    // Nested
+    let nested = serdeObj([
+        serdeField("nums", serdeArr([serdeInt(1), serdeInt(2)])),
+        serdeField("flag", serdeBool(false))
+    ]);
+    let nestedJson = serdeToJson(nested);
+    check(nestedJson == "{\"nums\":[1,2],\"flag\":false}", "toJson nested");
+
+    // ── JSON deserialization ──────────────────────────────────────────────────
+
+    match serdeFromJson("null") {
+        Ok(v)  => check(serdeIsNull(v), "fromJson null"),
+        Err(e) => fail("fromJson null: " + e)
+    };
+    match serdeFromJson("true") {
+        Ok(v)  => match fromSerdeBool(v) { Ok(b) => check(b, "fromJson true"), Err(e) => fail(e) },
+        Err(e) => fail("fromJson true: " + e)
+    };
+    match serdeFromJson("42") {
+        Ok(v)  => match fromSerdeFloat(v) { Ok(f) => check(floatToInt(f) == 42, "fromJson number"), Err(e) => fail(e) },
+        Err(e) => fail("fromJson number: " + e)
+    };
+    match serdeFromJson("\"hello\"") {
+        Ok(v)  => match fromSerdeStr(v) { Ok(s) => check(s == "hello", "fromJson string"), Err(e) => fail(e) },
+        Err(e) => fail("fromJson string: " + e)
+    };
+    match serdeFromJson("[1, 2, 3]") {
+        Ok(v)  => match fromSerdeArr(v) { Ok(items) => check(arrayLength(items) == 3, "fromJson array len"), Err(e) => fail(e) },
+        Err(e) => fail("fromJson array: " + e)
+    };
+    match serdeFromJson("{\"x\": 10, \"y\": \"foo\"}") {
+        Ok(v) => {
+            match serdeGetField(v, "x") {
+                Ok(xv) => match fromSerdeInt(xv) { Ok(n) => check(n == 10, "fromJson obj.x"), Err(e) => fail(e) },
+                Err(e) => fail("fromJson obj.x field: " + e)
+            };
+            match serdeGetField(v, "y") {
+                Ok(yv) => match fromSerdeStr(yv) { Ok(s) => check(s == "foo", "fromJson obj.y"), Err(e) => fail(e) },
+                Err(e) => fail("fromJson obj.y field: " + e)
+            };
+        },
+        Err(e) => fail("fromJson object: " + e)
+    };
+    // Invalid JSON returns Err
+    match serdeFromJson("not json") {
+        Ok(_)  => fail("bad json should err"),
+        Err(_) => pass()
+    };
+
+    // ── Round-trip ────────────────────────────────────────────────────────────
+
+    let orig = serdeObj([
+        serdeField("id",   serdeInt(1)),
+        serdeField("tags", serdeArr([serdeStr("a"), serdeStr("b")])),
+        serdeField("meta", serdeObj([serdeField("ok", serdeBool(true))]))
+    ]);
+    let j = serdeToJson(orig);
+    match serdeFromJson(j) {
+        Ok(v) => {
+            match serdeGetField(v, "id") {
+                Ok(idv) => match fromSerdeInt(idv) { Ok(n) => check(n == 1, "roundtrip id"), Err(e) => fail(e) },
+                Err(e) => fail("roundtrip id field: " + e)
+            };
+            match serdeGetField(v, "tags") {
+                Ok(tv) => match fromSerdeArr(tv) { Ok(arr2) => check(arrayLength(arr2) == 2, "roundtrip tags len"), Err(e) => fail(e) },
+                Err(e) => fail("roundtrip tags: " + e)
+            };
+        },
+        Err(e) => fail("roundtrip parse: " + e)
+    };
+
+    println("serde: all passed");
+    exitProgram(0);
+}
