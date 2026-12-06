@@ -2,6 +2,28 @@ import * "Prelude";
 import * "OS";
 import * "serde";
 
+// User-defined type implementing Serialize / Deserialize
+type Color = Red | Green | Blue;
+
+function colorToSerde(c: Color) -> SerdeValue {
+    return match c { Red => serdeStr("red"), Green => serdeStr("green"), Blue => serdeStr("blue") };
+}
+function colorFromStr(s: String) -> Result<Color, String> {
+    return if (s == "red")   { Ok(Red) }
+           else if (s == "green") { Ok(Green) }
+           else if (s == "blue")  { Ok(Blue) }
+           else { Err("unknown color: " + s) };
+}
+
+function colorFromSerde(v: SerdeValue) -> Result<Color, String> {
+    return match fromSerdeStr(v) {
+        Ok(s) => colorFromStr(s),
+        Err(e) => { let r : Result<Color, String> = Err(e); r }
+    };
+}
+
+implementation Serialize<Color> { serialize = colorToSerde; }
+
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
 interaction check(cond: Bool, name: String) -> Unit {
@@ -180,6 +202,34 @@ interaction main() -> Unit {
             };
         },
         Err(e) => fail("roundtrip parse: " + e)
+    };
+
+    // ── Serialize / Deserialize interfaces ───────────────────────────────────
+
+    // Direct method call via interface dispatch
+    let sv : SerdeValue = Green.serialize();
+    check(serdeToJson(sv) == "\"green\"", "Serialize<Color> green");
+
+    // Deserialize with named function (Deserialize<T> interface can't use
+    // .method() syntax since the receiver would need to be the output type)
+    match colorFromSerde(serdeStr("red")) {
+        Ok(c) => match c { Red => pass(), _ => fail("colorFromSerde red") },
+        Err(e) => fail("colorFromSerde: " + e)
+    };
+    match colorFromSerde(serdeStr("unknown")) {
+        Ok(_) => fail("colorFromSerde unknown should err"),
+        Err(_) => pass()
+    };
+
+    // Round-trip via JSON
+    let blueJson = serdeToJson(Blue.serialize());
+    check(blueJson == "\"blue\"", "Color blue json");
+    match serdeFromJson(blueJson) {
+        Ok(bv) => match colorFromSerde(bv) {
+            Ok(c) => match c { Blue => pass(), _ => fail("Color roundtrip match") },
+            Err(e) => fail("Color roundtrip deser: " + e)
+        },
+        Err(e) => fail("Color roundtrip parse: " + e)
     };
 
     println("serde: all passed");

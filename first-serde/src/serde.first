@@ -1,30 +1,18 @@
 // first-serde: serialization/deserialization library.
 //
-// Provides SerdeValue, an intermediate representation that maps cleanly to
-// JSON (and future formats). Users convert their types to SerdeValue, then
-// call serdeToJson / serdeFromJson to encode or decode.
+// Provides SerdeValue (intermediate representation) with JSON format support,
+// plus Serialize<T> and Deserialize<T> interfaces for user-defined types.
 //
-// Usage pattern:
-//   import * "Serde";
+// Serialize<T> interface — implement for your types:
+//   function myTypeToSerde(x: MyType) -> SerdeValue { ... }
+//   implementation Serialize<MyType> { serialize = myTypeToSerde; }
+//   let sv : SerdeValue = myValue.serialize();    // direct method call
 //
-//   // Serialize a user record
-//   let v = serdeObj([
-//       serdeField("id",   serdeInt(42)),
-//       serdeField("name", serdeStr("Alice")),
-//       serdeField("score", serdeFloat(9.5))
-//   ]);
-//   println(serdeToJson(v));
+// Deserialization: write a plain named function (no interface needed):
+//   function myTypeFromSerde(v: SerdeValue) -> Result<MyType, String> { ... }
 //
-//   // Parse JSON back to SerdeValue
-//   match serdeFromJson(json) {
-//       Ok(v) => {
-//           match serdeGetField(v, "id") {
-//               Ok(w) => match fromSerdeInt(w) { Ok(n) => ..., Err(e) => ... },
-//               Err(e) => ...
-//           }
-//       },
-//       Err(e) => ...
-//   };
+// Note: constrained-generic dispatch `function f<T>[Serialize<T>](x: T)`
+// is not yet supported by the compiler; use direct method calls.
 module Serde;
 import * "Prelude";
 import * "Json";
@@ -41,6 +29,25 @@ export type SerdeValue =
   | SStr(String)
   | SArr(Array<SerdeValue>)
   | SObj(Array<{ key: String, value: SerdeValue }>);
+
+// ── Type class interfaces ─────────────────────────────────────────────────────
+
+// Implement these for your own types. The implementation must reference a
+// named function (not an inline lambda) for the dispatch to work correctly.
+//
+//   function myTypeToSerde(x: MyType) -> SerdeValue { ... }
+//   implementation Serialize<MyType> { serialize = myTypeToSerde; }
+//   let sv : SerdeValue = myValue.serialize();
+
+// Serialize<T>: implement for your types with a named function.
+// Call as: myValue.serialize()  (direct method syntax)
+//
+// Deserialize is not provided as an interface because the receiver type
+// for dispatch would need to be the output type, not SerdeValue.
+// Instead, write a plain named function: myTypeFromSerde(v: SerdeValue) -> Result<T, String>
+interface Serialize<T> {
+    serialize: function(T) -> SerdeValue;
+}
 
 // ── Constructors ──────────────────────────────────────────────────────────────
 
