@@ -1,6 +1,6 @@
 import * "Prelude";
 import * "OS";
-import * "Parsec";
+import * "parsec";
 
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println(name); exitProgram(1); }

@@ -1,0 +1,68 @@
+import * "Prelude";
+import * "OS";
+import * "hash";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+
+    // ── SHA-256 ───────────────────────────────────────────────────────────────
+
+    // Empty-string digest matches the standard (RFC 6234)
+    check(sha256sum("") ==
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "sha256 '' = RFC 6234 known digest");
+
+    // Output is always 64 hex characters
+    check(strLength(sha256sum("hello")) == 64, "sha256 output is 64 hex chars");
+    check(strLength(sha256sum(""))      == 64, "sha256 empty output is 64 hex chars");
+    check(strLength(sha256sum("the quick brown fox jumps over the lazy dog")) == 64,
+        "sha256 long input is 64 hex chars");
+
+    // Same input → same digest (deterministic)
+    check(sha256sum("First language") == sha256sum("First language"),
+        "sha256 is deterministic");
+    check(sha256sum("abc") == sha256sum("abc"), "sha256 'abc' is deterministic");
+
+    // Different inputs → different digests
+    check(sha256sum("abc") != sha256sum("abd"), "sha256 differs for 'abc' vs 'abd'");
+    check(sha256sum("abc") != sha256sum(""),    "sha256 differs for 'abc' vs ''");
+
+    // ── djb2 ──────────────────────────────────────────────────────────────────
+
+    // Deterministic
+    check(djb2("hello") == djb2("hello"), "djb2 deterministic for 'hello'");
+    check(djb2("")      == djb2(""),      "djb2 deterministic for ''");
+
+    // Different strings → different hashes (for well-separated inputs)
+    check(djb2("hello") != djb2("world"), "djb2 'hello' != 'world'");
+    check(djb2("abc")   != djb2("cba"),   "djb2 'abc'  != 'cba'");
+
+    // Empty string
+    check(djb2("") == 5381, "djb2 '' = 5381 (seed value)");
+
+    // Single character
+    check(djb2("a") == 5381 * 33 + 97, "djb2 'a' = 5381*33+97");
+
+    // ── sdbm ─────────────────────────────────────────────────────────────────
+
+    // Deterministic
+    check(sdbm("hello") == sdbm("hello"), "sdbm deterministic for 'hello'");
+    check(sdbm("")      == sdbm(""),      "sdbm deterministic for ''");
+
+    // Different strings → different hashes
+    check(sdbm("hello") != sdbm("world"), "sdbm 'hello' != 'world'");
+    check(sdbm("abc")   != sdbm("cba"),   "sdbm 'abc'  != 'cba'");
+
+    // Empty string
+    check(sdbm("") == 0, "sdbm '' = 0 (seed value)");
+
+    // djb2 and sdbm differ for the same input
+    check(djb2("hello") != sdbm("hello"), "djb2 and sdbm differ on 'hello'");
+
+    println("hash: all passed");
+}

@@ -1,0 +1,91 @@
+import * "Prelude";
+import * "OS";
+import * "base64";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+
+    // ── Basic roundtrip ───────────────────────────────────────────────────────
+
+    match decode(encode("Hello, First!")) {
+        Some(s) => check(s == "Hello, First!", "roundtrip Hello, First!"),
+        None    => fail("roundtrip Hello, First! returned None")
+    };
+
+    match decode(encode("")) {
+        Some(s) => check(s == "", "roundtrip empty string"),
+        None    => fail("roundtrip empty string returned None")
+    };
+
+    match decode(encode("abc")) {
+        Some(s) => check(s == "abc", "roundtrip 'abc'"),
+        None    => fail("roundtrip 'abc' returned None")
+    };
+
+    match decode(encode("Man")) {
+        Some(s) => check(s == "Man", "roundtrip 'Man'"),
+        None    => fail("roundtrip 'Man' returned None")
+    };
+
+    // ── Known encode values (RFC 4648 test vectors) ───────────────────────────
+
+    check(encode("Man")  == "TWFu",     "encode 'Man' = 'TWFu'");
+    check(encode("Ma")   == "TWE=",     "encode 'Ma'  = 'TWE='");
+    check(encode("M")    == "TQ==",     "encode 'M'   = 'TQ=='");
+    check(encode("")     == "",          "encode ''    = ''");
+
+    // ── Known decode values ───────────────────────────────────────────────────
+
+    match decode("TWFu") {
+        Some(s) => check(s == "Man",  "decode 'TWFu' = 'Man'"),
+        None    => fail("decode 'TWFu' returned None")
+    };
+
+    match decode("TWE=") {
+        Some(s) => check(s == "Ma",   "decode 'TWE=' = 'Ma'"),
+        None    => fail("decode 'TWE=' returned None")
+    };
+
+    match decode("TQ==") {
+        Some(s) => check(s == "M",    "decode 'TQ==' = 'M'"),
+        None    => fail("decode 'TQ==' returned None")
+    };
+
+    match decode("") {
+        Some(s) => check(s == "",     "decode '' = ''"),
+        None    => fail("decode '' returned None")
+    };
+
+    // ── Invalid input → None (length not a multiple of 4) ────────────────────
+    // decode only validates that the length is a multiple of 4; it does not
+    // check individual characters. These tests target the length guard.
+
+    match decode("TWF") {
+        Some(_) => fail("decode 3-char (not mult of 4) should be None"),
+        None    => pass()
+    };
+
+    match decode("T") {
+        Some(_) => fail("decode 1-char (not mult of 4) should be None"),
+        None    => pass()
+    };
+
+    match decode("TWFUX") {
+        Some(_) => fail("decode 5-char (not mult of 4) should be None"),
+        None    => pass()
+    };
+
+    // ── Binary-safe: encode/decode preserves all bytes ────────────────────────
+
+    match decode(encode("Hello\nWorld\t!")) {
+        Some(s) => check(s == "Hello\nWorld\t!", "roundtrip string with newline/tab"),
+        None    => fail("roundtrip string with newline/tab returned None")
+    };
+
+    println("base64: all passed");
+}

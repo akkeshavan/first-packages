@@ -1,0 +1,69 @@
+import * "Prelude";
+import * "OS";
+import * "Rand";
+import * "uuid";
+
+interaction pass() -> Unit { println("."); }
+interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
+interaction check(cond: Bool, name: String) -> Unit {
+    if (cond) { pass() } else { fail(name); };
+}
+
+interaction main() -> Unit {
+    seedRand(42);
+
+    // ── isValidUUID ───────────────────────────────────────────────────────────
+
+    // Known-good UUIDs
+    check(isValidUUID("550e8400-e29b-41d4-a716-446655440000"),
+        "isValidUUID accepts valid v4");
+    check(isValidUUID("00000000-0000-0000-0000-000000000000"),
+        "isValidUUID accepts all-zero UUID");
+    check(isValidUUID("ffffffff-ffff-ffff-ffff-ffffffffffff"),
+        "isValidUUID accepts all-f UUID");
+
+    // Length checks
+    check(!isValidUUID(""),                        "isValidUUID rejects empty");
+    check(!isValidUUID("not-a-uuid"),              "isValidUUID rejects 'not-a-uuid'");
+    check(!isValidUUID("550e8400e29b41d4a716446655440000"), "isValidUUID rejects no-dashes");
+
+    // Wrong dash positions
+    check(!isValidUUID("550e840-0e29b-41d4-a716-446655440000"),
+        "isValidUUID rejects wrong dash position 1");
+    check(!isValidUUID("550e8400-e29b-41d4-a716-44665544000"),
+        "isValidUUID rejects 35-char string");
+    check(!isValidUUID("550e8400-e29b-41d4-a716-4466554400000"),
+        "isValidUUID rejects 37-char string");
+
+    // ── uuidV4 output structure ───────────────────────────────────────────────
+
+    let u1 = uuidV4();
+    check(strLength(u1) == 36,         "uuidV4 length = 36");
+    check(isValidUUID(u1),             "uuidV4 passes isValidUUID");
+    check(strSlice(u1, 14, 15) == "4", "uuidV4 version nibble = '4'");
+
+    let varNibble = strSlice(u1, 19, 20);
+    check(varNibble == "8" || varNibble == "9" ||
+          varNibble == "a" || varNibble == "b",
+        "uuidV4 variant nibble in {8,9,a,b}");
+
+    // Dash positions
+    check(strSlice(u1,  8,  9) == "-", "uuidV4 dash at pos 8");
+    check(strSlice(u1, 13, 14) == "-", "uuidV4 dash at pos 13");
+    check(strSlice(u1, 18, 19) == "-", "uuidV4 dash at pos 18");
+    check(strSlice(u1, 23, 24) == "-", "uuidV4 dash at pos 23");
+
+    // ── Uniqueness (best-effort with a fixed seed) ────────────────────────────
+
+    let u2 = uuidV4();
+    let u3 = uuidV4();
+    check(u1 != u2, "consecutive uuidV4 calls differ (1 vs 2)");
+    check(u2 != u3, "consecutive uuidV4 calls differ (2 vs 3)");
+    check(u1 != u3, "consecutive uuidV4 calls differ (1 vs 3)");
+
+    // All three are individually valid
+    check(isValidUUID(u2), "uuidV4 u2 passes isValidUUID");
+    check(isValidUUID(u3), "uuidV4 u3 passes isValidUUID");
+
+    println("uuid: all passed");
+}

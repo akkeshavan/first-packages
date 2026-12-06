@@ -1,6 +1,6 @@
 import * "Prelude";
 import * "OS";
-import * "IO";
+import * "process";
 
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println("FAIL: " + name); exitProgram(1); }
@@ -34,8 +34,11 @@ interaction main() -> Unit {
     deleteFile(path);
     check(!fileExists(path), "fileExists false after delete");
 
-    // makeDir / listDir
+    // makeDir / listDir — clean up any stale dir from a prior run
     let dir = "/tmp/first_io_dir_test";
+    deleteFile(dir + "/a.txt");
+    deleteFile(dir + "/b.txt");
+    deleteFile(dir);
     let made = makeDir(dir);
     check(made, "makeDir");
     writeFile(dir + "/a.txt", "a");

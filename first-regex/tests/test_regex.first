@@ -1,6 +1,6 @@
 import * "Prelude";
 import * "OS";
-import * "Regex";
+import * "regex";
 
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println(name); exitProgram(1); }

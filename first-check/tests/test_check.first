@@ -1,7 +1,7 @@
 import * "Prelude";
 import * "OS";
 import * "Rand";
-import * "Check";
+import * "check";
 
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println(name); exitProgram(1); }

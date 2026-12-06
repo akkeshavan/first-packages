@@ -1,6 +1,6 @@
 import * "Prelude";
 import * "OS";
-import * "Cli";
+import * "cli";
 
 interaction pass() -> Unit { println("."); }
 interaction fail(name: String) -> Unit { println(name); exitProgram(1); }
@@ -41,7 +41,8 @@ interaction main() -> Unit {
     check(argPositionalCount(r5) == 2, "two positionals in mixed");
 
     // empty argv
-    let r6 = argParse([]);
+    let emptyArgv : Array<String> = arrayTake(["x"], 0);
+    let r6 = argParse(emptyArgv);
     check(argFlagCount(r6) == 0, "no flags in empty");
     check(argPositionalCount(r6) == 0, "no positionals in empty");
 
