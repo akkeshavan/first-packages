@@ -232,6 +232,71 @@ interaction main() -> Unit {
         Err(e) => fail("Color roundtrip parse: " + e)
     };
 
+    // ── Edge cases ────────────────────────────────────────────────────────────
+
+    // Empty array ([] can't be inferred — use emptySerdeArr())
+    let emptyArr = serdeArr(emptySerdeArr());
+    check(serdeToJson(emptyArr) == "[]", "toJson empty array");
+    match serdeFromJson("[]") {
+        Ok(v) => match fromSerdeArr(v) { Ok(a) => check(arrayLength(a) == 0, "fromJson empty array"), Err(e) => fail(e) },
+        Err(e) => fail("fromJson []: " + e)
+    };
+
+    // Empty object
+    let emptyObj = serdeObj(emptySerdeFields());
+    check(serdeToJson(emptyObj) == "{}", "toJson empty object");
+    match serdeFromJson("{}") {
+        Ok(v) => check(serdeIsObj(v), "fromJson empty obj"),
+        Err(e) => fail("fromJson {}: " + e)
+    };
+
+    // String with quotes in it
+    let quoted = serdeStr("say \"hello\"");
+    let quotedJson = serdeToJson(quoted);
+    check(quotedJson == "\"say \\\"hello\\\"\"", "toJson escaped quotes");
+
+    // Negative number
+    check(serdeToJson(serdeInt(-5)) == "-5", "toJson negative int");
+    check(serdeToJson(serdeFloat(-2.5)) == "-2.5", "toJson negative float");
+
+    // Deep nesting
+    let deep = serdeObj([
+        serdeField("a", serdeObj([
+            serdeField("b", serdeArr([
+                serdeObj([serdeField("c", serdeInt(42))])
+            ]))
+        ]))
+    ]);
+    let deepJson = serdeToJson(deep);
+    match serdeFromJson(deepJson) {
+        Ok(v) => match serdeGetField(v, "a") {
+            Ok(av) => match serdeGetField(av, "b") {
+                Ok(bv) => match serdeGetIndex(bv, 0) {
+                    Ok(item) => match serdeGetField(item, "c") {
+                        Ok(cv) => match fromSerdeInt(cv) { Ok(n) => check(n == 42, "deep nested roundtrip"), Err(e) => fail(e) },
+                        Err(e) => fail("deep c: " + e)
+                    },
+                    Err(e) => fail("deep index: " + e)
+                },
+                Err(e) => fail("deep b: " + e)
+            },
+            Err(e) => fail("deep a: " + e)
+        },
+        Err(e) => fail("deep parse: " + e)
+    };
+
+    // fromSerdeObj
+    let obj2 = serdeObj([serdeField("k", serdeInt(1))]);
+    match fromSerdeObj(obj2) {
+        Ok(fields) => check(arrayLength(fields) == 1, "fromSerdeObj length"),
+        Err(e) => fail("fromSerdeObj: " + e)
+    };
+    // fromSerdeObj on non-object
+    match fromSerdeObj(serdeArr(emptySerdeArr())) {
+        Ok(_) => fail("fromSerdeObj on arr should err"),
+        Err(_) => pass()
+    };
+
     println("serde: all passed");
     exitProgram(0);
 }

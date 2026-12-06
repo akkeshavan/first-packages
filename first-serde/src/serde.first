@@ -229,11 +229,11 @@ export function serdeToJson(v: SerdeValue) -> String {
 
 // ── JSON deserialization ──────────────────────────────────────────────────────
 
-function emptySerdeArr() -> Array<SerdeValue> {
+export function emptySerdeArr() -> Array<SerdeValue> {
     return arrayTake([SNull], 0);
 }
 
-function emptySerdeFields() -> Array<{ key: String, value: SerdeValue }> {
+export function emptySerdeFields() -> Array<{ key: String, value: SerdeValue }> {
     return arrayTake([{ key: "", value: SNull }], 0);
 }
 
